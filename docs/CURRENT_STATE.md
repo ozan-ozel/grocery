@@ -40,6 +40,7 @@ applied by the owner. Next is the owner's own production test.
 
 ## Open items
 
+- Branch `chore/security-headers` (security headers in `vercel.json`, CSP report-only) awaits review and a live check after deploy.
 0. **Supabase keep-alive: first cron run unconfirmed.** Deployed to production on 2026-12-14; `/api/keep-alive`
    answered `{"ok":true}` there. No scheduled run (03, 11, 19 UTC) has been seen yet in Vercel's cron logs.
 1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
