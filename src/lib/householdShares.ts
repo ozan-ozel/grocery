@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/apiFetch";
+
 function apiUrl(path: string): string {
   const baseUrl = import.meta.env.VITE_API_BASE ?? "";
   return `${baseUrl}${path}`;
@@ -5,7 +7,7 @@ function apiUrl(path: string): string {
 
 export async function listHouseholdShares(householdId: string): Promise<string[]> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       apiUrl(`/api/household-shares?household_id=${encodeURIComponent(householdId)}`),
       { method: "GET", headers: { "content-type": "application/json" } }
     );
@@ -22,7 +24,7 @@ export async function listHouseholdShares(householdId: string): Promise<string[]
 
 export async function inviteToHousehold(householdId: string, email: string): Promise<boolean> {
   try {
-    const res = await fetch(apiUrl("/api/household-shares"), {
+    const res = await apiFetch(apiUrl("/api/household-shares"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ household_id: householdId, email }),
@@ -40,7 +42,7 @@ export async function inviteToHousehold(householdId: string, email: string): Pro
 
 export async function revokeHouseholdShare(householdId: string, email: string): Promise<boolean> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       apiUrl(
         `/api/household-shares?household_id=${encodeURIComponent(householdId)}&email=${encodeURIComponent(
           email

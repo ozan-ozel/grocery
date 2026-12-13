@@ -28,7 +28,7 @@
 // deletion itself. It carries no user identifier (see
 // supabase/27-account-deletion-feedback.sql).
 
-import { requireUser, authErrorResponse, parseCookies, requestOrigin } from "../lib/auth.js";
+import { requireUser, authErrorResponse, parseCookies, requestOrigin, withSessionCookies } from "../lib/auth.js";
 
 const JSON_HEADERS = {
   "content-type": "application/json",
@@ -61,7 +61,7 @@ function json(data: unknown, status: number, headers?: Headers) {
 
 class StepError extends Error {}
 
-export default {
+export default withSessionCookies({
   async fetch(request: Request): Promise<Response> {
     if (request.method.toUpperCase() !== "DELETE") {
       return json({ error: "method not allowed" }, 405);
@@ -172,4 +172,4 @@ export default {
     }
     return json({ ok: true }, 200, responseHeaders);
   },
-};
+});

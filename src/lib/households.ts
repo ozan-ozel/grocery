@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/apiFetch";
+
 export type Household = {
   id: string;
   name: string;
@@ -13,13 +15,13 @@ function apiUrl(path: string): string {
 // Returns null when the request itself failed (401, 502, network throw) —
 // deliberately NOT []. useTenants reads a genuinely empty list as "fresh
 // account, seed the default household", so conflating the two mints a
-// spurious household every time a call fails. That matters more than it
-// looks: there is deliberately no session refresh (see lib/auth.ts's header),
-// so cookies die on Supabase's 1h default and a 401 here is routine, not
-// exotic.
+// spurious household every time a call fails. The server now refreshes an
+// expired access token itself (see lib/auth.ts's header) and apiFetch retries
+// once after a 401, so a 401 here is no longer routine, but a revoked session,
+// a 502 or a network drop still lands here and must not read as "empty".
 export async function listHouseholds(): Promise<Household[] | null> {
   try {
-    const res = await fetch(apiUrl("/api/households"), {
+    const res = await apiFetch(apiUrl("/api/households"), {
       method: "GET",
       headers: { "content-type": "application/json" },
     });
@@ -39,7 +41,7 @@ export async function renameHousehold(
   name: string
 ): Promise<Household | null> {
   try {
-    const res = await fetch(apiUrl("/api/households"), {
+    const res = await apiFetch(apiUrl("/api/households"), {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id, name }),
@@ -57,7 +59,7 @@ export async function renameHousehold(
 
 export async function deleteHousehold(id: string): Promise<boolean> {
   try {
-    const res = await fetch(apiUrl(`/api/households?id=${encodeURIComponent(id)}`), {
+    const res = await apiFetch(apiUrl(`/api/households?id=${encodeURIComponent(id)}`), {
       method: "DELETE",
     });
     if (!res.ok) {
@@ -76,7 +78,7 @@ export async function createHousehold(
   name: string
 ): Promise<Household | null> {
   try {
-    const res = await fetch(apiUrl("/api/households"), {
+    const res = await apiFetch(apiUrl("/api/households"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id, name }),

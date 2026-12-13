@@ -12,6 +12,7 @@ import { scoreAllMeals } from "./mealMatch";
 import { lookupNutrition, type NutritionMap } from "./nutrition";
 import { normalizeComposition, type BatchCompositionItem } from "./preparationBatch";
 import type { FoodExclusion, AllergenClassExclusion } from "./foodExclusions";
+import { apiFetch } from "@/lib/apiFetch";
 
 export type SavedMeal = {
   id: string;
@@ -145,7 +146,7 @@ function apiUrl(path: string): string {
 
 export async function fetchSavedMeals(): Promise<SavedMeal[]> {
   try {
-    const res = await fetch(apiUrl("/api/saved-meals"), {
+    const res = await apiFetch(apiUrl("/api/saved-meals"), {
       method: "GET",
       headers: { "content-type": "application/json" },
     });
@@ -173,7 +174,7 @@ function toBody(meal: Omit<NewSavedMeal, "id">) {
 
 export async function createSavedMeal(meal: NewSavedMeal): Promise<SavedMeal | null> {
   try {
-    const res = await fetch(apiUrl("/api/saved-meals"), {
+    const res = await apiFetch(apiUrl("/api/saved-meals"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: meal.id, ...toBody(meal) }),
@@ -194,7 +195,7 @@ export async function updateSavedMeal(
   meal: Omit<NewSavedMeal, "id">
 ): Promise<SavedMeal | null> {
   try {
-    const res = await fetch(apiUrl(`/api/saved-meals?id=${encodeURIComponent(id)}`), {
+    const res = await apiFetch(apiUrl(`/api/saved-meals?id=${encodeURIComponent(id)}`), {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(toBody(meal)),
@@ -212,7 +213,7 @@ export async function updateSavedMeal(
 
 export async function deleteSavedMeal(id: string): Promise<boolean> {
   try {
-    const res = await fetch(apiUrl(`/api/saved-meals?id=${encodeURIComponent(id)}`), {
+    const res = await apiFetch(apiUrl(`/api/saved-meals?id=${encodeURIComponent(id)}`), {
       method: "DELETE",
     });
     if (!res.ok) {

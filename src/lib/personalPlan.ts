@@ -4,6 +4,7 @@ import {
   type FoodExclusion,
   type AllergenClassExclusion,
 } from "./foodExclusions";
+import { apiFetch } from "@/lib/apiFetch";
 
 type PersonalPlanRow = {
   user_id: string;
@@ -69,7 +70,7 @@ export function fetchPersonalPlan(userId: string): Promise<PersonalProfile | nul
 
 async function requestPersonalPlan(): Promise<PersonalProfile | null> {
   try {
-    const res = await fetch(apiUrl("/api/personal-plan"), {
+    const res = await apiFetch(apiUrl("/api/personal-plan"), {
       method: "GET",
       headers: { "content-type": "application/json" },
     });
@@ -87,7 +88,7 @@ async function requestPersonalPlan(): Promise<PersonalProfile | null> {
 
 export async function savePersonalPlan(profile: PersonalProfile): Promise<boolean> {
   try {
-    const res = await fetch(apiUrl("/api/personal-plan"), {
+    const res = await apiFetch(apiUrl("/api/personal-plan"), {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({

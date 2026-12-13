@@ -69,8 +69,9 @@ Each is explained in the section named; break one only deliberately.
    users — "Nutrition".
 6. **Sync is optimistic concurrency, last-write-wins by design** (stale `version` → 409, client adopts the server
    state) — "Sync".
-7. **Session refresh is deliberately not implemented**; a session lives as long as Supabase's access-token lifetime
-   — "Auth & session".
+7. **Sessions refresh server-side**: `requireUser()` refreshes an expired access token and every function that calls
+   it exports through `withSessionCookies()` so the rotated cookies reach the browser on that same response —
+   "Auth & session".
 8. **Boot caches are cleared together** (sign-out, account deletion, confirmed 401, user change) — "Boot & data
    loading". User-scoped hooks mount only after `/api/auth-session` confirms the cookie's user; the shell is
    keyed by that user so account changes cannot reuse another account's in-memory profile.
@@ -124,7 +125,7 @@ Not counted: `agent-login.ts` (excluded by `.vercelignore`, local-only). Rewrite
 
 ## Auth & session
 
-_Verified against code: 2026-09-21 @ 6f93963._
+_Verified against code: 2026-12-14 @ 8cf9f2b + `fix/session-refresh`._
 
 **Sign-in** is a server-side Google OAuth handshake — no browser-side Supabase client. `auth-google.ts` talks to
 Google's own `/o/oauth2/v2/auth` and `oauth2.googleapis.com/token` endpoints directly with `GOOGLE_CLIENT_ID` /
@@ -139,14 +140,29 @@ configuration.
 **Identity.** A Supabase Auth uuid is mapped to this app's pre-existing Google-`sub`-as-text identity
 (`app_users.id`) through `auth_user_map`; `requireUser()` (`lib/auth.ts`) returns `{ userId, email, accessToken }`.
 
-**Session cookies.** httpOnly Supabase cookies. Only the OAuth pair and sign-out ever write them (`writableCookies`
-in `lib/auth.ts`); every other function reads them through a read-only adapter whose `setAll` is a no-op. **There
-is no session refresh:** a session expires with Supabase's configured access-token lifetime (default one hour) —
-an explicit, approved scope boundary (see the header of `lib/auth.ts` and
-`docs/superpowers/specs/2026-09-09-supabase-auth-migration-design.md`). The cookie's lifetime is this app's own
-responsibility via `writableCookies`, so QA should include closing and reopening the browser.
+**Session cookies.** httpOnly Supabase cookies (`sb-<project-ref>-auth-token`, chunked into `.0`, `.1`, … when
+large), written with `Path=/; HttpOnly; SameSite=Lax`, `Secure` when the request is https (`x-forwarded-proto`
+honoured), and `@supabase/ssr`'s `Max-Age` of 400 days — so the cookie outlives the one-hour access token and the
+refresh token inside it decides how long a session lasts (Supabase's session settings). One builder
+(`sessionCookieHeader` in `lib/auth.ts`) produces every such header. The OAuth callback and sign-out write them
+directly (`writableCookies`).
 
-**Client side.** `useAuth` asks `/api/auth-session`, keeps an identity *hint* in `grocery.session.v1` to detect
+**Session refresh.** `requireUser()`'s `getSession()` refreshes the session when the access token has expired or is
+within auth-js's 90-second margin; `getUser()` then reuses the new session (one `/auth/v1/token` call per request).
+Its cookie adapter (`requestCookies`) queues the rotated cookies per `Request` and `withSessionCookies()` — which
+wraps the default export of every function that calls `requireUser()` — appends them to whatever response the
+handler returns, success or error, and marks that response `cache-control: no-store`. Two deliberate exceptions:
+a batch made only of removals (the sign-out auth-js emits when a refresh is rejected) is dropped, so a request
+holding an already-rotated refresh token cannot wipe the fresh cookies a parallel request just set (a dead session
+keeps answering 401 until the next sign-in overwrites it); and a handler that writes its own `Set-Cookie`
+(`auth-delete-account.ts`) owns the cookie state, so refreshed cookies are not added on top. Parallel refreshes
+with the same refresh token are tolerated by Supabase's refresh-token reuse interval (default 10 s); at boot the
+shell's single `/api/auth-session` call refreshes before user-scoped hooks fire their parallel requests anyway.
+(Refresh was originally out of scope — `docs/superpowers/specs/2026-09-09-supabase-auth-migration-design.md`.)
+
+**Client side.** Data calls in `src/lib/*` go through `apiFetch` (`src/lib/apiFetch.ts`): on a 401 it asks
+`/api/auth-session` once (one shared check for simultaneous 401s) and, if that answers 200, retries the request
+once; otherwise the caller sees the original 401. `useAuth` asks `/api/auth-session`, keeps an identity *hint* in `grocery.session.v1` to detect
 account changes, and calls `clearBootCaches()` on sign-out, on a confirmed 401, and when the answer names a
 different user ("Boot & data loading"). The shell waits for the confirmed identity before mounting user-scoped
 hooks. **Account deletion** (`DELETE /api/auth-delete-account`, "Hesabı Sil") deletes the
@@ -572,7 +588,9 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
 _Verified against code: 2026-09-21 @ 6f93963 (grep of service-role use)._
 
 - **Browser ↔ `/api/*`:** an httpOnly cookie session. Only `auth-google.ts` (start/callback) is public; every
-  other function calls `requireUser()` first, except `auth-logout.ts` (it only clears cookies).
+  other function calls `requireUser()` first, except `auth-logout.ts` (it only clears cookies). Session cookies are
+  written by the OAuth callback, sign-out, and — for a token refresh only — any `requireUser()` function through
+  `withSessionCookies()`; all share one attribute builder (HttpOnly, SameSite=Lax, Secure on https).
 - **Function ↔ PostgREST:** data requests use the caller's own Supabase token so RLS applies. The **service role**
   is used only where RLS cannot express the check: `requireUser`'s `auth_user_map` lookup and
   `requireHouseholdAccess` (`lib/auth.ts`), `meal-entries.ts`'s `mealEntryHouseholdId`, `nutrition.ts` PUT (after

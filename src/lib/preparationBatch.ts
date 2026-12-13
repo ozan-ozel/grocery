@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/apiFetch";
+
 // DEC-069 (batch cooking, leftovers, storage-aware planning) — Option 3, v1
 // scope. Architecture: nutrition-curriculum/08_APP_TRANSLATION/
 // DEC-069_IMPLEMENTATION_PLAN.md.
@@ -150,7 +152,7 @@ export async function fetchPreparationBatches(
   householdId: string
 ): Promise<PreparationBatch[]> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       apiUrl(`/api/preparation-batches?householdId=${encodeURIComponent(householdId)}`),
       { method: "GET", headers: { "content-type": "application/json" } }
     );
@@ -179,7 +181,7 @@ export async function createPreparationBatch(
   batch: NewPreparationBatch
 ): Promise<PreparationBatch | null> {
   try {
-    const res = await fetch(apiUrl("/api/preparation-batches"), {
+    const res = await apiFetch(apiUrl("/api/preparation-batches"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
