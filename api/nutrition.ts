@@ -1,6 +1,7 @@
 // GET  /api/nutrition  ?q&limit&offset               -> Nutrition[]     (browse)
 // POST /api/nutrition  { names: string[] }           -> Nutrition[]     (read)
 // PUT  /api/nutrition  { rows: NutritionRow[] }      -> { saved }       (bulk upsert, ADMIN ONLY)
+// GET  /api/keep-alive (rewrite, _resource=keep-alive) -> { ok }         (no session, Vercel cron)
 //
 // The reads proxy to PostgREST so the anon key stays server-side. The write
 // uses the service_role key (also server-side) so RLS on public.nutrition can
@@ -111,6 +112,10 @@ function restBase(url: string): string {
 export default {
   async fetch(request: Request): Promise<Response> {
   const method = request.method.toUpperCase();
+  // Before the session check: Vercel cron calls this without a cookie.
+  if (method === "GET" && new URL(request.url).searchParams.get("_resource") === "keep-alive") {
+    return handleKeepAlive();
+  }
   try {
     const user = await requireUser(request);
     if (method === "PUT") requireAdmin(user);
@@ -123,6 +128,29 @@ export default {
   return json({ error: "method not allowed" }, 405);
   },
 };
+
+// -------- KEEP-ALIVE -----------------------------------------------------------
+// Supabase pauses a Free project after a week with too little database
+// activity, so vercel.json's crons hit this to run one real query. Public on
+// purpose: it reads a single row and returns none of it.
+
+async function handleKeepAlive(): Promise<Response> {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey) {
+    return json({ error: "supabase not configured" }, 500);
+  }
+  try {
+    const res = await fetch(`${restBase(supabaseUrl)}/nutrition?select=name_tr&limit=1`, {
+      headers: { apikey: anonKey, authorization: `Bearer ${anonKey}`, accept: "application/json" },
+    });
+    if (!res.ok) return json({ error: `supabase ${res.status}` }, 502);
+    return json({ ok: true }, 200);
+  } catch (err) {
+    console.error("keep-alive failed", err);
+    return json({ error: "supabase unreachable" }, 502);
+  }
+}
 
 // -------- BROWSE / SEARCH ------------------------------------------------------
 // GET /api/nutrition?q=<text>&limit=<n>&offset=<n> -> Nutrition[]

@@ -276,7 +276,15 @@ own. Claude never runs `deploy` / `deploy:prod` unless explicitly asked, and doe
 limit. Three things keep it there: (1) `.vercelignore` excludes `api/agent-login.ts`
 (§4); (2) `api/auth-google.ts` serves both public OAuth paths — `/api/auth-google-start` and `/api/auth-callback` —
 dispatched by an `_action` query param that `vercel.json`'s rewrites inject; (3) saved meals have no function of
-their own: `/api/saved-meals` is a `vercel.json` rewrite onto `api/personal-plan.ts` (`?_resource=saved-meals`).
+their own: `/api/saved-meals` is a `vercel.json` rewrite onto `api/personal-plan.ts` (`?_resource=saved-meals`);
+(4) `/api/keep-alive` is a rewrite onto `api/nutrition.ts` (`?_resource=keep-alive`).
+
+**Supabase keep-alive.** A Free Supabase project is paused after a week with too little database activity, so
+`vercel.json` `crons` calls `/api/keep-alive` three times a day (03, 11, 19 UTC; Hobby allows one run per day per
+cron entry, anywhere within the hour). The route needs no session and no env var beyond `SUPABASE_URL` /
+`SUPABASE_ANON_KEY`; it reads one `nutrition` row and returns `{ ok: true }`. Crons call the **production**
+deployment only, so they start with the next `deploy:prod`. Supabase does not guarantee that any amount of
+traffic prevents a pause; if the warning email arrives anyway, check the cron runs and their logs in Vercel.
 A new endpoint therefore needs an existing function to absorb it, or one of the above to give way. The function
 inventory is in [architecture.md](architecture.md) § API surface.
 

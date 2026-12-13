@@ -117,6 +117,9 @@ layer and themselves use the service role for their lookups.
 | `auth-logout.ts` | POST → clears session cookies | — | no data access |
 | `auth-delete-account.ts` | DELETE `{ reason?, otherText? }` | owned households, invites, `app_users`, the Auth user, optional reason | `requireUser`, then service role |
 
+`/api/keep-alive` (rewrite onto `nutrition.ts`, `?_resource=keep-alive`) is public: GET reads one `nutrition` row
+for the Vercel crons that keep the Supabase project from pausing ([operations.md](operations.md) § Deployment).
+
 Not counted: `agent-login.ts` (excluded by `.vercelignore`, local-only). Rewrites live in `vercel.json`.
 
 ## Auth & session
