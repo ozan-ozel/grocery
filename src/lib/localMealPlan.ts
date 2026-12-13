@@ -28,7 +28,7 @@ export const MEAL_SLOTS: { slot: MealSlot; label: string }[] = [
 
 // Items whose foodId isn't in the catalog (e.g. catalog still loading) are
 // skipped rather than throwing — the UI shows partial totals until the
-// catalog is ready. Use findUncountedItems to tell the user what was skipped.
+// catalog is ready. Use findUncountedFoods to tell the user what was skipped.
 export function calculateItemsNutrition(
   items: MealItem[],
   catalog: NutritionMap
