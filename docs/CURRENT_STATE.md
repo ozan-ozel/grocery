@@ -40,8 +40,8 @@ applied by the owner. Next is the owner's own production test.
 
 ## Open items
 
-0. **Supabase keep-alive is not live yet** (branch `chore/supabase-keep-alive`): `/api/keep-alive` plus three
-   daily crons in `vercel.json`. It takes effect only after a `deploy:prod`; then check the runs in Vercel.
+0. **Supabase keep-alive: first cron run unconfirmed.** Deployed to production on 2026-12-14; `/api/keep-alive`
+   answered `{"ok":true}` there. No scheduled run (03, 11, 19 UTC) has been seen yet in Vercel's cron logs.
 1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
    production were not tested ([10-29-01](session-checkpoints/2026-10-29-01-qatest-account-isolation.md)).
    Cross-device scope attestation still needs a `personal_plan` column (live migration), not implemented.
