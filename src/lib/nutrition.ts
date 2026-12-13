@@ -1,6 +1,7 @@
 import { normalize } from "./categorization/itemCategories";
 import type { AllergenClassMapping } from "./allergenClasses";
 import type { Item } from "./store";
+import { apiFetch } from "@/lib/apiFetch";
 
 export type Nutrition = {
   name_tr: string;
@@ -159,7 +160,7 @@ export async function fetchNutrition(names: string[]): Promise<NutritionMap> {
   // Let a failed request throw instead of silently returning an empty map —
   // an API outage and "none of these items have nutrition data yet" would
   // otherwise be indistinguishable to the caller.
-  const res = await fetch(apiUrl("/api/nutrition"), {
+  const res = await apiFetch(apiUrl("/api/nutrition"), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ names: normalized }),
@@ -212,7 +213,7 @@ export async function browseNutrition(
   // in the DB" when it's actually the API that's unreachable.
   // The explicit local cache owns the TTL. Bypass the separate HTTP cache so
   // invalidating after a maintenance upload cannot fetch an old browser copy.
-  const res = await fetch(apiUrl(`/api/nutrition?${params.toString()}`), { cache: "no-store" });
+  const res = await apiFetch(apiUrl(`/api/nutrition?${params.toString()}`), { cache: "no-store" });
   if (!res.ok) {
     throw new Error(`browse api ${res.status}`);
   }
@@ -251,7 +252,7 @@ export async function saveNutritionBulk(
   rows: NutritionWrite[]
 ): Promise<Nutrition[]> {
   if (rows.length === 0) return [];
-  const res = await fetch(apiUrl("/api/nutrition"), {
+  const res = await apiFetch(apiUrl("/api/nutrition"), {
     method: "PUT",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ rows: rows.map(prepareRow) }),

@@ -20,6 +20,7 @@ import {
   userRestHeaders,
   authErrorResponse,
   type AuthUser,
+  withSessionCookies,
 } from "../lib/auth.js";
 
 type CompositionItem = { food_id: string; quantity_g: number };
@@ -44,7 +45,7 @@ function restBase(url: string): string {
   return `${url.replace(/\/$/, "")}/rest/v1`;
 }
 
-export default {
+export default withSessionCookies({
   async fetch(request: Request): Promise<Response> {
     let user: AuthUser;
     try {
@@ -57,7 +58,7 @@ export default {
     if (method === "POST") return handleCreate(request, user);
     return json({ error: "method not allowed" }, 405);
   },
-};
+});
 
 async function handleGet(request: Request, user: AuthUser): Promise<Response> {
   const supabaseUrl = process.env.SUPABASE_URL;

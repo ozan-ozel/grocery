@@ -5,13 +5,16 @@
 // api/auth-google.ts's callback half for how a Supabase identity gets linked to this app's
 // existing app_users/household model).
 //
-// Session refresh is deliberately not implemented here — the cookie
-// adapter below never rewrites cookies. Sessions expire per Supabase's
-// configured access-token lifetime (default 1 hour). This is an explicit,
-// approved scope boundary (see
-// docs/superpowers/specs/2026-09-09-supabase-auth-migration-design.md),
-// the same class of tradeoff as this app's original JWT session having no
-// refresh flow.
+// Session refresh: when the access token in the cookie has expired (or is
+// within auth-js's 90s expiry margin), getSession() inside requireUser()
+// trades the refresh token for a new session. The rotated cookies it writes
+// are queued per request (pendingSessionCookies) and every function that
+// calls requireUser() exports its handler through withSessionCookies(),
+// which appends them as Set-Cookie on whatever Response the handler returns,
+// success or error. The cookies themselves carry @supabase/ssr's default
+// Max-Age (400 days), so the browser keeps the refresh token long after the
+// 1-hour access token expires; Supabase's own session settings decide when
+// the refresh token stops working.
 
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
@@ -66,29 +69,90 @@ function restBase(url: string): string {
   return `${url.replace(/\/$/, "")}/rest/v1`;
 }
 
-// Read-only cookie adapter: getAll() feeds @supabase/ssr the incoming
-// request's cookies; setAll() is a no-op (see the file header comment —
-// session refresh is out of scope for this pass).
-function readOnlyCookies(request: Request) {
+// One Set-Cookie string for a Supabase session cookie (or chunk). Shared by
+// writableCookies() and requestCookies() so a refreshed cookie carries
+// exactly the attributes the OAuth callback set: Path=/, HttpOnly,
+// SameSite=Lax, Secure on https, and @supabase/ssr's Max-Age (400 days for a
+// write, 0 for a removal).
+function sessionCookieHeader(
+  name: string,
+  value: string,
+  options: CookieOptions | undefined,
+  secure: boolean
+): string {
+  const parts = [`${name}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax"];
+  if (secure) parts.push("Secure");
+  if (options?.maxAge !== undefined) parts.push(`Max-Age=${options.maxAge}`);
+  return parts.join("; ");
+}
+
+// Set-Cookie headers requireUser() produced for a request (a token refresh),
+// waiting for withSessionCookies() to attach them to the response. Keyed by
+// the Request object itself, so nothing needs threading through handlers.
+const pendingSessionCookies = new WeakMap<Request, string[]>();
+
+// requireUser()'s cookie adapter: getAll() feeds @supabase/ssr the incoming
+// request's cookies; setAll() queues Set-Cookie headers for
+// withSessionCookies(). It only queues a batch that writes a session: a batch
+// made purely of removals is the SIGNED_OUT that auth-js emits when a refresh
+// is rejected, and is dropped. Under parallel requests a loser holding an
+// already-rotated refresh token must not wipe the fresh cookies a sibling
+// request just set; if the session is genuinely dead the stale cookies simply
+// keep failing with 401 until the next sign-in overwrites them. (Removals
+// inside a writing batch are kept — they expire stale chunks.)
+function requestCookies(request: Request) {
+  const secure = isRequestSecure(request);
   return {
     getAll() {
       const jar = parseCookies(request.headers.get("cookie"));
       return Object.entries(jar).map(([name, value]) => ({ name, value }));
     },
-    setAll() {
-      // Intentional no-op.
+    setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
+      if (!cookiesToSet.some(({ value, options }) => value !== "" && options?.maxAge !== 0)) return;
+      const pending = pendingSessionCookies.get(request) ?? [];
+      for (const { name, value, options } of cookiesToSet) {
+        pending.push(sessionCookieHeader(name, value, options, secure));
+      }
+      pendingSessionCookies.set(request, pending);
+    },
+  };
+}
+
+type FetchHandler = { fetch(request: Request): Promise<Response> };
+
+// Wraps a function's default export so any session cookies requireUser()
+// refreshed while handling the request reach the browser on that same
+// response, whatever its status. If the handler already wrote its own
+// Set-Cookie headers (account deletion expiring the session) it owns the
+// cookie state and the refreshed cookies are not added on top. A response
+// that carries refreshed cookies is marked no-store so no cache replays it.
+export function withSessionCookies(handler: FetchHandler): FetchHandler {
+  return {
+    async fetch(request: Request): Promise<Response> {
+      const response = await handler.fetch(request);
+      const pending = pendingSessionCookies.get(request);
+      pendingSessionCookies.delete(request);
+      if (!pending || pending.length === 0) return response;
+      if (response.headers.has("set-cookie")) return response;
+      const headers = new Headers(response.headers);
+      for (const cookie of pending) headers.append("set-cookie", cookie);
+      headers.set("cache-control", "no-store");
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
     },
   };
 }
 
 export const RETURN_TO_COOKIE = "sb-return-to";
 
-// Writable cookie adapter shared by every endpoint that must set/clear
-// cookies (sign-out, the OAuth start/callback pair) — unlike
-// readOnlyCookies() above, setAll() here actually appends Set-Cookie
-// headers onto the response being built. Only these endpoints ever write
-// auth cookies; every other function only ever reads them via
-// requireUser()'s read-only adapter.
+// Writable cookie adapter for the endpoints that set or clear the session
+// outright (sign-out, the OAuth callback): setAll()
+// appends Set-Cookie headers straight onto the response being built.
+// requireUser() uses requestCookies() above instead, whose refreshed cookies
+// reach the response through withSessionCookies().
 export function writableCookies(request: Request, responseHeaders: Headers) {
   const secure = isRequestSecure(request);
   return {
@@ -98,10 +162,7 @@ export function writableCookies(request: Request, responseHeaders: Headers) {
     },
     setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
       for (const { name, value, options } of cookiesToSet) {
-        const parts = [`${name}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax"];
-        if (secure) parts.push("Secure");
-        if (options?.maxAge !== undefined) parts.push(`Max-Age=${options.maxAge}`);
-        responseHeaders.append("set-cookie", parts.join("; "));
+        responseHeaders.append("set-cookie", sessionCookieHeader(name, value, options, secure));
       }
     },
   };
@@ -216,9 +277,11 @@ export async function requireUser(request: Request): Promise<AuthUser> {
   if (!supabaseUrl || !anonKey || !serviceKey) throw new AuthError(500, "auth not configured");
 
   const supabase = createServerClient(supabaseUrl, anonKey, {
-    cookies: readOnlyCookies(request),
+    cookies: requestCookies(request),
   });
 
+  // Refreshes the session first if the access token has expired; the rotated
+  // cookies are queued for withSessionCookies() by requestCookies().
   const { data: sessionData } = await supabase.auth.getSession();
   const accessToken = sessionData.session?.access_token;
   if (!accessToken) throw new AuthError(401, "missing session");

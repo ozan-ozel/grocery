@@ -2,9 +2,9 @@
 // Lets the frontend ask "am I logged in" without needing to read the
 // httpOnly cookie itself.
 
-import { requireUser, authErrorResponse } from "../lib/auth.js";
+import { requireUser, authErrorResponse, withSessionCookies } from "../lib/auth.js";
 
-export default {
+export default withSessionCookies({
   async fetch(request: Request): Promise<Response> {
   let user;
   try {
@@ -18,4 +18,4 @@ export default {
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
   },
-};
+});
