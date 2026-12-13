@@ -28,7 +28,7 @@ export const MEAL_SLOTS: { slot: MealSlot; label: string }[] = [
 
 // Items whose foodId isn't in the catalog (e.g. catalog still loading) are
 // skipped rather than throwing — the UI shows partial totals until the
-// catalog is ready.
+// catalog is ready. Use findUncountedItems to tell the user what was skipped.
 export function calculateItemsNutrition(
   items: MealItem[],
   catalog: NutritionMap
@@ -40,4 +40,19 @@ export function calculateItemsNutrition(
     perItem.push(scaleNutrition(nutrition, item.quantityG));
   }
   return sumMacros(perItem);
+}
+
+// Names of the foods calculateItemsNutrition skips (foodId not in the
+// catalog), each listed once even if it appears in several items. Empty while
+// the catalog is still empty/loading, so callers don't flash a false warning.
+export function findUncountedFoods(
+  items: MealItem[],
+  catalog: NutritionMap
+): string[] {
+  if (catalog.size === 0) return [];
+  return [...new Set(items.filter((item) => !catalog.has(item.foodId)).map((item) => item.foodId))];
+}
+
+export function uncountedNote(count: number): string {
+  return `${count} ürün besin verisi olmadığı için hesaba katılmadı`;
 }

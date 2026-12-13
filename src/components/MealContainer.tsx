@@ -1,5 +1,5 @@
 import type { MealItem } from "@/lib/localMealPlan";
-import { calculateItemsNutrition } from "@/lib/localMealPlan";
+import { calculateItemsNutrition, findUncountedFoods, uncountedNote } from "@/lib/localMealPlan";
 import type { NutritionMap } from "@/lib/nutrition";
 import { MealItemCard } from "./MealItemCard";
 import { MealGroup } from "./MealGroup";
@@ -61,6 +61,7 @@ export function MealContainer({
   const label = MEAL_LABELS[mealType];
   const totals =
     items.length > 0 ? calculateItemsNutrition(items, catalog) : null;
+  const uncounted = findUncountedFoods(items, catalog);
 
   const renderItem = (item: MealItem) => (
     <MealItemCard
@@ -93,6 +94,11 @@ export function MealContainer({
           ) : null}
         </p>
       </div>
+      {uncounted.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {uncountedNote(uncounted.length)}: {uncounted.join(", ")}
+        </p>
+      )}
 
       <div className={`grid gap-2 ${onSelectBatch ? "grid-cols-3" : "grid-cols-2"}`}>
         <button
