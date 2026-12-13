@@ -100,6 +100,10 @@ export function SettingsView({
         </button>
       </div>
 
+      <p className="text-center text-xs text-muted-foreground">
+        Sürüm {__APP_COMMIT__}
+      </p>
+
       {deletingAccount && (
         <DeleteAccountFlow
           onDelete={onDeleteAccount}

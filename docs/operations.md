@@ -30,8 +30,8 @@ npm run dev          # Vite dev server, client only — /api/* calls will 404 (n
 npm run build        # tsc -b (typecheck src/) && vite build -> dist/
 npm run preview      # serve the built dist/ (still no /api/*)
 npm run vercel:dev   # vercel dev — the real local stack: Vite + every api/*.ts, proxied on :3000
-npm run deploy       # vercel — preview deploy (throwaway URL), manual
-npm run deploy:prod  # vercel --prod — production deploy, manual
+npm run deploy       # scripts/deploy.mjs — preview deploy (throwaway URL), manual
+npm run deploy:prod  # scripts/deploy.mjs --prod — production deploy, manual (add --dry-run to print the command)
 npm run agent-session -- up | down | status   # §5
 npm run agent-mint                            # §5, developer only
 npm run kill-ports                            # developer only, see below
@@ -263,10 +263,15 @@ moment (uncommitted changes and all — the CLI deploys the filesystem, not a gi
 
 - `npx vercel link` — one-time, links this directory to the Vercel project
 - `npx vercel dev` (`npm run vercel:dev`) — local dev server running Vite + `api/*.ts` together
-- `npm run deploy` (= `vercel`) — preview deploy to a throwaway `*.vercel.app` URL, doesn't touch production
-- `npm run deploy:prod` (= `vercel --prod`) — deploys to `https://grocery-five-ecru.vercel.app`
+- `npm run deploy` (= `node scripts/deploy.mjs`) — preview deploy to a throwaway `*.vercel.app` URL, doesn't touch production
+- `npm run deploy:prod` (= `node scripts/deploy.mjs --prod`) — deploys to `https://grocery-five-ecru.vercel.app`
 
-These two package.json scripts are the normal way to deploy; `npx vercel [--prod]` is the same thing. **Pushing or
+`scripts/deploy.mjs` runs `vercel` with `--build-env APP_COMMIT=<sha>` and `--env APP_COMMIT=<sha>`, where `<sha>` is
+`git rev-parse --short HEAD` plus `-dirty` when the working tree has changes (the CLI ships the filesystem, so
+that is what "dirty" means). Extra args pass through; `--dry-run` prints the command without deploying. **Which
+commit is live:** the muted "Sürüm <sha>" line at the bottom of Settings, or `commit` in the public
+`GET /api/keep-alive` JSON (`null` if the deploy did not go through the script; the client shows `dev` locally).
+Bare `npx vercel [--prod]` still works but is unstamped. **Pushing or
 merging to `master` never deploys** — a merged change is not live until someone runs `npm run deploy:prod`, and a
 deploy can go out with nothing committed at all. Treat `npm run deploy:prod` with the same weight as any other
 "deploy to prod" action — it's a manual step, but a production-effecting one, with no confirmation prompt of its
