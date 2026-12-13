@@ -42,14 +42,15 @@ export function calculateItemsNutrition(
   return sumMacros(perItem);
 }
 
-// Items calculateItemsNutrition skips (foodId not in the catalog). Empty while
+// Names of the foods calculateItemsNutrition skips (foodId not in the
+// catalog), each listed once even if it appears in several items. Empty while
 // the catalog is still empty/loading, so callers don't flash a false warning.
-export function findUncountedItems(
+export function findUncountedFoods(
   items: MealItem[],
   catalog: NutritionMap
-): MealItem[] {
+): string[] {
   if (catalog.size === 0) return [];
-  return items.filter((item) => !catalog.has(item.foodId));
+  return [...new Set(items.filter((item) => !catalog.has(item.foodId)).map((item) => item.foodId))];
 }
 
 export function uncountedNote(count: number): string {

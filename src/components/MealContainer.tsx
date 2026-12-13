@@ -1,5 +1,5 @@
 import type { MealItem } from "@/lib/localMealPlan";
-import { calculateItemsNutrition, findUncountedItems, uncountedNote } from "@/lib/localMealPlan";
+import { calculateItemsNutrition, findUncountedFoods, uncountedNote } from "@/lib/localMealPlan";
 import type { NutritionMap } from "@/lib/nutrition";
 import { MealItemCard } from "./MealItemCard";
 import { MealGroup } from "./MealGroup";
@@ -61,7 +61,7 @@ export function MealContainer({
   const label = MEAL_LABELS[mealType];
   const totals =
     items.length > 0 ? calculateItemsNutrition(items, catalog) : null;
-  const uncounted = findUncountedItems(items, catalog);
+  const uncounted = findUncountedFoods(items, catalog);
 
   const renderItem = (item: MealItem) => (
     <MealItemCard
@@ -96,7 +96,7 @@ export function MealContainer({
       </div>
       {uncounted.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          {uncountedNote(uncounted.length)}: {uncounted.map(i => i.foodId).join(", ")}
+          {uncountedNote(uncounted.length)}: {uncounted.join(", ")}
         </p>
       )}
 

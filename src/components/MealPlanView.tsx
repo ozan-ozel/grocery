@@ -15,7 +15,7 @@ import { dismissHistoryToast, runAsOneStep } from "@/lib/mealPlanHistory";
 import {
   MEAL_SLOTS,
   calculateItemsNutrition,
-  findUncountedItems,
+  findUncountedFoods,
   uncountedNote,
   type MealItem,
   type MealSlot,
@@ -128,7 +128,7 @@ export function MealPlanView({
   );
   const totals = dailyNutrition();
   const dayItems = allItems();
-  const uncountedToday = findUncountedItems(dayItems, catalogMap);
+  const uncountedToday = findUncountedFoods(dayItems, catalogMap);
   const hasTotals =
     totals.kcal > 0 ||
     totals.proteinG > 0 ||
