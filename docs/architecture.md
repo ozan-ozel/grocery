@@ -211,6 +211,11 @@ separate "Bul" tab/search view anymore: it was a near-duplicate of the same cata
 suggestion list, so it was folded into `AddItem.tsx` (shows "en çok alınan" on focus even before
 typing, with a "Tümünü göster" expand) rather than kept as its own tab.
 
+**Several items in one line** (`src/lib/entryParser.ts`): made for phone dictation. `parseEntries()` splits the
+"Ürün ekle" field at "+", the spoken word "artı", a comma, "virgül", ";" or a line break; "ve" and spaces never
+split, and a comma between digits is a decimal. With two or more items the panel previews them instead of showing
+suggestions. `parseEntry()` reads the amount of one item, including spoken numbers ("iki litre süt", "yarım kilo").
+
 ## Tenants
 
 **Tenants** (`src/lib/store.ts` + `src/lib/households.ts`, driven by the `useTenants` hook) model separate

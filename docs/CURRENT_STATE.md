@@ -1,6 +1,6 @@
 # Current State
 
-_Last updated: 2026-12-14._
+_Last updated: 2026-12-21._
 
 This file describes the current project state and how to continue from it. It is not a historical session log,
 architecture document, roadmap, or task archive. The historical record of past sessions is a separate thing:
@@ -47,6 +47,8 @@ applied by the owner. Next is the owner's own production test.
    signed in past the 1-hour token expiry; also check sign-out and account deletion.
 0c. **Security headers deployed 2026-12-14; CSP is report-only.** Switch `Content-Security-Policy-Report-Only` to
    enforcing in `vercel.json` once the browser console shows no violations (signed-in pages included).
+0d. **Multi-item voice entry deployed 2026-12-21, not yet tried with real phone dictation.** "artı" / "+" / comma
+   split the "Ürün ekle" line (`src/lib/entryParser.ts`). Check how Android and iPhone actually write "artı".
 1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
    production were not tested ([10-29-01](session-checkpoints/2026-10-29-01-qatest-account-isolation.md)).
    Cross-device scope attestation still needs a `personal_plan` column (live migration), not implemented.
