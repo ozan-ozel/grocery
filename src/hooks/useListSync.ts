@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createSync, type SyncStatus } from "@/lib/sync/sync";
-import { loadCachedState, saveCachedState } from "@/lib/bootCache";
+import { loadCachedState, loadSyncBase, saveCachedState, saveSyncBase } from "@/lib/bootCache";
 import { emptyState, type State } from "@/lib/store";
 
 // A single sync channel per tenant. When the tenant switches we tear the
@@ -61,7 +61,12 @@ export function useListSync(
       // would just re-send the empty placeholder. Return a sentinel so the
       // push path skips until real state is loaded.
       getState: () => stateRef.current ?? { lists: [], activeId: null },
-      setState,
+      // The ref moves with it: sync compares against it again before the next
+      // render, and a stale copy would look like local edits to merge back.
+      setState: (next) => {
+        stateRef.current = next;
+        setState(next);
+      },
       tenantId: activeTenantId,
       baseUrl: import.meta.env.VITE_API_BASE ?? "",
       onStatusChange: setSyncStatus,
@@ -71,6 +76,8 @@ export function useListSync(
       // Without this the restored cache would be PUT straight back on mount,
       // since lastSentSerialized would otherwise start empty.
       initialState: seed,
+      initialBase: loadSyncBase(activeTenantId),
+      onBaseChange: (base) => saveSyncBase(activeTenantId, base),
       onFirstPullSettled: () => {
         if (!disposed) setHydrated(true);
       },

@@ -193,7 +193,7 @@ several independent layers with different scopes:
 | Onboarding quick-setup seen?                   | `grocery.onboarding.v1:<userId>`                                                        | device             | no                                                    |
 | Personal plan profile | `grocery.personalPlan.v1:<userId>` (local cache) + Supabase `personal_plan` table | per user | yes, via `api/personal-plan.ts` |
 | Out-of-scope self-attestation (DEC-012) | `grocery.scopeAttestation.v1:<userId>` = `"out"` (absent = in scope) | per user, per browser | no — browser only; another device asks again |
-| Boot cache (session hint, active tenant) | `grocery.session.v1`, `grocery.activeTenant.v1` (`src/lib/bootCache.ts`, alongside the `grocery.state.v1:` mirror) | device | no |
+| Boot cache (session hint, active tenant, sync base) | `grocery.session.v1`, `grocery.activeTenant.v1`, `grocery.syncBase.v1:<tenantId>` (`src/lib/bootCache.ts`, alongside the `grocery.state.v1:` mirror) | device | no |
 | Nutrition catalog cache | `grocery.nutrition.v2` (`src/lib/nutrition.ts`): `{ row, ts }` per name, entries expire after 5 min; replaced wholesale by `rememberNutrition` after an upload | device | no (cache of `/api/nutrition`) |
 | Nutrition browse cache | `grocery.nutrition.browse.v2` (`src/lib/nutrition.ts`, `browseNutritionCached`): first page only, one entry per query, expires after `BROWSE_CACHE_TTL_MS` (5 min); dropped whenever nutrition rows are saved | device | no (cache of `GET /api/nutrition`) |
 | Meal-plan / nutrition UI prefs | `grocery.showNutritionValues.v1`, `grocery.shoppingTab.v1`, `grocery.mealPortion.v1` (`src/lib/preferences.ts`) | device | no |
@@ -312,8 +312,11 @@ RLS helper functions (`current_app_user_id()`, `has_household_access()`, `has_ho
 scheme, not a websocket: the client polls `GET /api/state?tenant=<id>` every `POLL_MS` and on tab focus,
 and pushes `PUT` `PUSH_DEBOUNCE_MS` after any local change (both constants sit at the top of
 `src/lib/sync/sync.ts` — read them there, not from a number written here); a `PUT` with a stale `version` gets rejected with 409
-and the current server state, which the client adopts. Last-write-wins by design — deliberately good
-enough for a household of 2-4, not a CRDT. The backing store is the Supabase `sync_state` table
+and the current server state. The client keeps the last state both sides agreed on (`grocery.syncBase.v1:<tenantId>`)
+and, whenever the server has moved on, replays its own unsent changes onto the server's copy
+(`mergeStates()` in `src/lib/syncMerge.ts`: per item and per field, this device wins a same-field conflict,
+deleted items stay deleted). Good enough for a household of 2-4, not a CRDT. States are compared with sorted keys
+because `jsonb` reorders them. The backing store is the Supabase `sync_state` table
 (one row per tenant — `household_id`, `version`, `state jsonb`; see `supabase/06-sync-state.sql`),
 with the version check done via a conditional PostgREST `PATCH`. If `sync_state` has nothing for a
 tenant yet, `state.ts` tries a one-time hydration from the Supabase `lists`/`items` tables
@@ -325,6 +328,17 @@ A per-row Supabase CRUD path for `lists`/`items` (`supabase/01-schema.sql`) was 
 the single-blob-per-tenant sync with normalized per-row persistence, but nothing ever called it —
 it was removed as dead code (the old, now-historical `docs/archive/roadmap.md` #1 sketched this direction; no live roadmap tracks it). `item_category_memory`
 (also in `01-schema.sql`) is wired up — see the Categorization section below.
+
+## Offline & PWA
+
+- **Installable:** `public/manifest.webmanifest` and `public/icons/`.
+- **Opening without a connection:** `pwa/sw.js` is a template that `vite.config.ts` fills with the built file list and
+  emits as `/sw.js` (registered in production builds only). Pages are network-first with a 4 s limit, built files
+  come from the cache, and `/api/*` is never touched. There is no `skipWaiting`, so an open page keeps its own chunks.
+- **Who is signed in while offline:** when `/api/auth-session` can't be reached (or takes over 6 s) and a cached list
+  exists, `useAuth` returns the remembered user as `offline`. Until the server confirms that identity, `apiFetch` holds
+  reads and fails writes, only the shopping list is shown, and nothing is sent. A different user or a 401 drops the
+  caches, **including unsent edits**; a 5xx does not.
 
 ## Boot & data loading
 
@@ -342,7 +356,7 @@ account before identity confirmation.
   fires — load-bearing, because `useListSync` keys its effect on `[activeTenantId]` and a new value tears down the
   in-flight sync channel. A `null` from `listHouseholds()` (401/502/network) is *not* "empty account": it must never
   trigger the seed-a-household branch.
-- **`useAuth`** keeps a session hint (`grocery.session.v1`, `{ email, userId }`) only to detect identity changes
+- **`useAuth`** keeps a session hint (`grocery.session.v1`, `{ email, userId }`) to detect identity changes
   and invalidate caches. **`App.tsx`** mounts the shell only after the session check confirms a non-null `userId`,
   and keys the shell by that id. A remembered identity must never start user-scoped reads or writes under a
   different account's current cookie.
@@ -610,7 +624,7 @@ _Verified against code: 2026-09-21 @ 6f93963 (grep of service-role use)._
   camera/microphone/geolocation/payment/usb, and HSTS (`max-age=63072000; includeSubDomains`). The CSP is
   **report-only** (`Content-Security-Policy-Report-Only`), not yet enforced: `script-src` allows `'self'` plus the
   sha256 of the inline theme script in `index.html` (**recompute the hash if that script changes**), styles allow
-  `'unsafe-inline'` and Google Fonts, `connect-src 'self'` (the browser only calls same-origin `/api/*`; it never
+  `'unsafe-inline'` and Google Fonts, `connect-src 'self'` plus the two Google Fonts hosts, which the service worker fetches (the app only calls same-origin `/api/*`; it never
   talks to Supabase directly). Switch to enforcing after a live check shows no violations.
 - **What Claude may never touch** (env files, secret values, and every route to them) is `CLAUDE.md`'s secrets
   boundary, not restated here.

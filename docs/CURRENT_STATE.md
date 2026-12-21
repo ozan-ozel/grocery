@@ -49,6 +49,9 @@ applied by the owner. Next is the owner's own production test.
    enforcing in `vercel.json` once the browser console shows no violations (signed-in pages included).
 0d. **Multi-item voice entry deployed 2026-12-21, not yet tried with real phone dictation.** "artı" / "+" / comma
    split the "Ürün ekle" line (`src/lib/entryParser.ts`). Check how Android and iPhone actually write "artı".
+0e. **PWA and offline shopping list: tested only against a fake local backend.** Still to try on real phones:
+   Add to Home Screen, Google sign-in inside the installed iPhone app, and an offline edit in a shop. Rules:
+   [`architecture.md`](architecture.md) § Offline & PWA.
 1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
    production were not tested ([10-29-01](session-checkpoints/2026-10-29-01-qatest-account-isolation.md)).
    Cross-device scope attestation still needs a `personal_plan` column (live migration), not implemented.
