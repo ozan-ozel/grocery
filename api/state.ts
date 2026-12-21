@@ -15,6 +15,7 @@ import {
   userRestHeaders,
   authErrorResponse,
   type AuthUser,
+  withSessionCookies,
 } from "../lib/auth.js";
 
 type Envelope = { version: number; state: unknown };
@@ -62,7 +63,7 @@ function restBase(url: string): string {
   return `${url.replace(/\/$/, "")}/rest/v1`;
 }
 
-export default {
+export default withSessionCookies({
   async fetch(request: Request): Promise<Response> {
   let user: AuthUser;
   try {
@@ -91,7 +92,7 @@ export default {
   // returned 404 here for an inaccessible tenant and 405 for an accessible one.
   return json({ error: "method not allowed" }, 405);
   },
-};
+});
 
 async function fetchRow(
   supabaseUrl: string,

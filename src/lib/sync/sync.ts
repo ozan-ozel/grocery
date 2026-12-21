@@ -1,4 +1,5 @@
 import { emptyState, type State } from "../store";
+import { apiFetch } from "@/lib/apiFetch";
 
 type Envelope = { version: number; state: State | null };
 
@@ -63,7 +64,7 @@ export function createSync({
     activeRequests++;
     reportStatus();
     try {
-      const res = await fetch(url, { cache: "no-store" });
+      const res = await apiFetch(url, { cache: "no-store" });
       if (!res.ok) return;
       const { version, state } = (await res.json()) as Envelope;
       // Empty server: seed via the caller so the UI can render. Adopt at
@@ -120,7 +121,7 @@ export function createSync({
     reportStatus();
     inflight = (async () => {
       try {
-        const res = await fetch(url, {
+        const res = await apiFetch(url, {
           method: "PUT",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ version: state.version ?? 0, state }),

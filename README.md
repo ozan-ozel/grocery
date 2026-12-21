@@ -173,8 +173,6 @@ ledger column. shadcn/ui components run unmodified on Preact through `preact/com
 <summary><b>Pragmatism: what was deliberately left out</b></summary>
 
 - **No websockets.** Polling plus versioned writes fits the use case (see Sync).
-- **No session refresh.** A session lasts as long as the Supabase access token. It's documented as
-  a decision, not forgotten.
 - **No test framework.** The repo removed Vitest on purpose. `tsc -b` in strict mode is the
   automated gate, and behavior is verified by driving the real app in a browser (see
   [How it is built](#how-it-is-built)).

@@ -1,4 +1,5 @@
 import type { ItemCategoryMap } from "./itemCategories";
+import { apiFetch } from "@/lib/apiFetch";
 
 function apiUrl(path: string): string {
   const baseUrl = import.meta.env.VITE_API_BASE ?? "";
@@ -11,7 +12,7 @@ function apiUrl(path: string): string {
 
 export async function fetchItemCategoryMemory(householdId: string): Promise<ItemCategoryMap> {
   try {
-    const res = await fetch(apiUrl(`/api/item-category-memory?household_id=${encodeURIComponent(householdId)}`));
+    const res = await apiFetch(apiUrl(`/api/item-category-memory?household_id=${encodeURIComponent(householdId)}`));
     if (!res.ok) return {};
     const rows = (await res.json()) as Array<{ name_lower: string; category: string }>;
     const map: ItemCategoryMap = {};
@@ -30,7 +31,7 @@ export async function pushItemCategory(
   category: string
 ): Promise<void> {
   try {
-    await fetch(apiUrl("/api/item-category-memory"), {
+    await apiFetch(apiUrl("/api/item-category-memory"), {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ household_id: householdId, name_lower: nameLower, category }),

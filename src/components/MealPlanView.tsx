@@ -15,6 +15,8 @@ import { dismissHistoryToast, runAsOneStep } from "@/lib/mealPlanHistory";
 import {
   MEAL_SLOTS,
   calculateItemsNutrition,
+  findUncountedFoods,
+  uncountedNote,
   type MealItem,
   type MealSlot,
 } from "@/lib/localMealPlan";
@@ -126,6 +128,7 @@ export function MealPlanView({
   );
   const totals = dailyNutrition();
   const dayItems = allItems();
+  const uncountedToday = findUncountedFoods(dayItems, catalogMap);
   const hasTotals =
     totals.kcal > 0 ||
     totals.proteinG > 0 ||
@@ -464,6 +467,11 @@ export function MealPlanView({
               isEstimated={targetsAreExample}
               onPersonalize={onOpenPersonalPlan}
             />
+          )}
+          {uncountedToday.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {uncountedNote(uncountedToday.length)}
+            </p>
           )}
 
           {/* Meal Containers */}

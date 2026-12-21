@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/apiFetch";
+
 export type MealSlot = "kahvalti" | "ogle" | "aksam" | "ara";
 
 export type MealEntry = {
@@ -52,7 +54,7 @@ export async function fetchMealEntries(
   to: string
 ): Promise<MealEntry[]> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       apiUrl(
         `/api/meal-entries?householdId=${encodeURIComponent(householdId)}&from=${from}&to=${to}`
       ),
@@ -78,7 +80,7 @@ export async function fetchMealEntriesForBatch(
   batchId: string
 ): Promise<MealEntry[]> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       apiUrl(
         `/api/meal-entries?householdId=${encodeURIComponent(householdId)}&batchId=${encodeURIComponent(batchId)}`
       ),
@@ -111,7 +113,7 @@ export type NewMealEntry = {
 
 export async function createMealEntry(entry: NewMealEntry): Promise<MealEntry | null> {
   try {
-    const res = await fetch(apiUrl("/api/meal-entries"), {
+    const res = await apiFetch(apiUrl("/api/meal-entries"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -151,7 +153,7 @@ export async function updateMealEntry(
     if (patch.quantityG !== undefined) body.quantity_g = patch.quantityG;
     if (patch.position !== undefined) body.position = patch.position;
 
-    const res = await fetch(apiUrl(`/api/meal-entries?id=${encodeURIComponent(id)}`), {
+    const res = await apiFetch(apiUrl(`/api/meal-entries?id=${encodeURIComponent(id)}`), {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -169,7 +171,7 @@ export async function updateMealEntry(
 
 export async function deleteMealEntry(id: string): Promise<boolean> {
   try {
-    const res = await fetch(apiUrl(`/api/meal-entries?id=${encodeURIComponent(id)}`), {
+    const res = await apiFetch(apiUrl(`/api/meal-entries?id=${encodeURIComponent(id)}`), {
       method: "DELETE",
     });
     if (!res.ok) {

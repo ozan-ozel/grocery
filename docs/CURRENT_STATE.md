@@ -42,6 +42,11 @@ applied by the owner. Next is the owner's own production test.
 
 0. **Supabase keep-alive: first cron run unconfirmed.** Deployed to production on 2026-12-14; `/api/keep-alive`
    answered `{"ok":true}` there. No scheduled run (03, 11, 19 UTC) has been seen yet in Vercel's cron logs.
+0b. **Session refresh deployed 2026-12-14, not yet seen live.** The server now refreshes an expired access token
+   (`withSessionCookies` in `lib/auth.ts`) and `src/lib/apiFetch.ts` retries once after a 401. Confirm by staying
+   signed in past the 1-hour token expiry; also check sign-out and account deletion.
+0c. **Security headers deployed 2026-12-14; CSP is report-only.** Switch `Content-Security-Policy-Report-Only` to
+   enforcing in `vercel.json` once the browser console shows no violations (signed-in pages included).
 1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
    production were not tested ([10-29-01](session-checkpoints/2026-10-29-01-qatest-account-isolation.md)).
    Cross-device scope attestation still needs a `personal_plan` column (live migration), not implemented.

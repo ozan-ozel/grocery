@@ -13,7 +13,7 @@
 // only client is the hidden maintenance modal in Settings. Reads stay open to
 // any signed-in user.
 
-import { requireUser, requireAdmin, authErrorResponse } from "../lib/auth.js";
+import { requireUser, requireAdmin, authErrorResponse, withSessionCookies } from "../lib/auth.js";
 
 // Türkiye/EU 14 — see src/lib/allergenClasses.ts for the canonical
 // definition; duplicated here per this file's existing pattern of not
@@ -109,7 +109,7 @@ function restBase(url: string): string {
   return `${url.replace(/\/$/, "")}/rest/v1`;
 }
 
-export default {
+export default withSessionCookies({
   async fetch(request: Request): Promise<Response> {
   const method = request.method.toUpperCase();
   // Before the session check: Vercel cron calls this without a cookie.
@@ -127,7 +127,7 @@ export default {
   if (method === "PUT") return handleWrite(request);
   return json({ error: "method not allowed" }, 405);
   },
-};
+});
 
 // -------- KEEP-ALIVE -----------------------------------------------------------
 // Supabase pauses a Free project after a week with too little database
