@@ -6,12 +6,13 @@ import { AppHeader } from "@/components/AppHeader";
 import { AppShoppingTabs } from "@/components/AppShoppingTabs";
 import { UndoToast } from "@/components/UndoToast";
 import { LoginGate } from "@/components/LoginGate";
+import { BootSplash } from "@/components/BrandMark";
 import { LoadingBlock } from "@/components/LoadingBlock";
 import { MealPlanSkeleton } from "@/components/MealPlanSkeleton";
 import { BottomNavigation, type NavTab } from "@/components/BottomNavigation";
 import { buildCatalog, readNutritionScopeFromUrl } from "@/lib/store";
 import { createListActions } from "@/lib/listActions";
-import { useUiPrefs, initialSection, type Tab, type Section } from "@/hooks/useUiPrefs";
+import { useUiPrefs, type Tab, type Section } from "@/hooks/useUiPrefs";
 import { useTenants } from "@/hooks/useTenants";
 import { useListSync } from "@/hooks/useListSync";
 import { useRollover } from "@/hooks/useRollover";
@@ -55,17 +56,12 @@ export function App() {
     signOut,
     deleteAccount,
   } = useAuth();
-  // Read once per mount (not via useUiPrefs, which isn't mounted yet at this
-  // gate) so the very first paint already mimics whichever section the URL
-  // says we're landing on, instead of always guessing Alışveriş.
-  const bootSection = useMemo(() => initialSection(), []);
-
   // User-scoped hooks can persist cached data on mount. Wait for the cookie's
   // confirmed identity before mounting them: a remembered user may differ
   // from the current cookie after an account switch. With no connection at all
   // useAuth hands over the remembered user as `offline`, and apiFetch holds
   // every request until that identity is confirmed.
-  if (!checked) return <AppBootSkeleton section={bootSection} />;
+  if (!checked) return <BootSplash />;
   if (!session?.userId) return <LoginGate onSignIn={signInWithGoogle} unreachable={unreachable} />;
 
   return (
@@ -79,9 +75,7 @@ export function App() {
   );
 }
 
-// Shared by both AppBootSkeleton (below) and AppShell's real currentNavTab,
-// so the two never drift into disagreeing about which nav tab a Section maps
-// to.
+// Which bottom-nav tab a Section maps to (AppShell's currentNavTab).
 function sectionToNavTab(section: Section): NavTab {
   switch (section) {
     case "alisveris":
@@ -95,53 +89,6 @@ function sectionToNavTab(section: Section): NavTab {
     case "ayarlar":
       return "settings";
   }
-}
-
-// One generic frame for every section, not a per-section guess — at this
-// point (!checked, App.tsx) we don't yet know if there's even a session, so
-// pretending to know the exact target layout is a losing game. Modeled on
-// "yemek" (meal plan) since that's the actual default landing section (see
-// initialSection() in useUiPrefs) and thus the common case. Once the session
-// resolves, AppShell's per-section Suspense fallback (SectionSuspenseFallback
-// below) takes over with an exact match for whichever section it actually is.
-//
-// BottomNavigation is real, not skeletonized — its labels/icons are static,
-// never "loading", and it's fixed-positioned (ignores this wrapper's padding
-// entirely), so it lands pixel-identical here, in the Suspense phase, and in
-// the final page with zero extra work. onTabChange is a no-op: AppShell's
-// setSection doesn't exist yet at this point, and this gate is normally a
-// sub-second auth check, not worth wiring real pre-login navigation for.
-function AppBootSkeleton({ section }: { section: Section }) {
-  return (
-    <div
-      className="mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col px-5 pt-6"
-      role="status"
-      aria-label="Yükleniyor">
-      <div className="space-y-4">
-        <LoadingBlock className="h-3 w-24 rounded" />
-        <div className="flex items-center justify-between">
-          <QuietIconPlaceholder />
-          <LoadingBlock className="h-6 w-32 rounded-md" />
-          <QuietIconPlaceholder />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <LoadingBlock className="h-16 rounded-lg" />
-          <LoadingBlock className="h-16 rounded-lg" />
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <LoadingBlock className="h-16 rounded-lg" />
-          <LoadingBlock className="h-16 rounded-lg" />
-          <LoadingBlock className="h-16 rounded-lg" />
-        </div>
-        <div className="space-y-2">
-          <LoadingBlock className="h-24" />
-          <LoadingBlock className="h-24" />
-          <LoadingBlock className="h-24" />
-        </div>
-      </div>
-      <BottomNavigation activeTab={sectionToNavTab(section)} onTabChange={() => {}} />
-    </div>
-  );
 }
 
 // AppHeader's icon buttons and MealPlanView's day-nav chevrons are all
@@ -159,7 +106,7 @@ function QuietIconPlaceholder() {
 }
 
 // Per-section fallback for the lazy-view Suspense boundaries in AppShell
-// (below) — distinct from AppBootSkeleton above, which only covers the
+// (below) — distinct from BootSplash, which only covers the
 // pre-login/pre-AppShell paint. By the time these run,
 // AppHeader and BottomNavigation are already real (AppHeader itself renders
 // nothing for any section but "alisveris" — see the early return in
@@ -185,8 +132,7 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
         </div>
       );
       // NutritionView.tsx picks one of several different bodies depending on
-      // scope (readNutritionScopeFromUrl — same URL-before-mount trick as
-      // AppBootSkeleton's bootSection above), not just the one this used to
+      // scope (readNutritionScopeFromUrl — read from the URL before mount), not just the one this used to
       // assume. "all" (Tümü) is AllFoodsBrowser: a real h-11 search input
       // (Input's own class, see ui/input.tsx) + a "N besin" count label, both
       // measured live. Anything else falls back to the items-in-list shape:
@@ -603,7 +549,7 @@ function AppShell({
   // the full list is only needed by SettingsView, which falls back to its own
   // suspense skeleton below while it's still null.
   if (!activeTenantId || !state) {
-    return <AppBootSkeleton section={section} />;
+    return <BootSplash />;
   }
 
   // Everything past the guard runs only with a hydrated state, so

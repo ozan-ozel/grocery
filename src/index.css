@@ -107,6 +107,69 @@
   box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--color-signal) 22%, transparent);
 }
 
+/* Boot splash (BootSplash in src/components/BrandMark.tsx, and its static copy
+   in index.html). Plain CSS so the copy in index.html needs no build step. */
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.875rem;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+.brand-mark {
+  display: inline-block;
+}
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.brand-mark__dark,
+:root[data-theme="arduvaz"] .brand-mark__light {
+  display: none !important;
+}
+:root[data-theme="arduvaz"] .brand-mark__dark {
+  display: block !important;
+}
+.boot-splash__mark {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+.boot-splash__name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.boot-splash__bar {
+  position: relative;
+  width: 3.5rem;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--color-foreground) 12%, transparent);
+}
+.boot-splash__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: 2px;
+  background: var(--color-signal);
+  animation: boot-splash-slide 1.1s ease-in-out infinite;
+}
+@keyframes boot-splash-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-splash__bar::after { animation: none; transform: translateX(75%); }
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
