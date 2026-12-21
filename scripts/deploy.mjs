@@ -19,5 +19,8 @@ if (dryRun) {
 }
 
 console.log(`Deploying commit ${commit}`);
-const res = spawnSync("npx", cmd, { stdio: "inherit", shell: true });
+// npx is a .cmd on Windows, so it needs a shell; pass one quoted string because
+// Node deprecates an args array combined with shell: true (DEP0190).
+const line = ["npx", ...cmd].map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
+const res = spawnSync(line, { stdio: "inherit", shell: true });
 process.exit(res.status ?? 1);

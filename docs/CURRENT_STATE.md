@@ -35,8 +35,8 @@ applied by the owner. Next is the owner's own production test.
   (`e999c02`), despite the no-worktrees rule. Not created by these sessions; left for the owner to remove.
 - **Recently shipped to `master` (all pushed):** rename/sources/safety (`1ebe9b4`); relaunch audit (`d2adb35`); SN4 book citation in Kişisel Plan sources (`6e65f11`); meal-plan UI
   polish batch (`75abe85`); MOBILEUP/MOBILEDOWN docs (`3d0dc77`); DEC-033 protein-target consumer (`a1aad83`..`d77c0ef`).
-- **Deploy state:** a production deploy of this merge was requested on 2026-10-29. Its result is not recorded
-  here. Deploys are manual (see [`operations.md`](operations.md)).
+- **Deploy state:** `GET /api/keep-alive` and the bottom of Settings show the live commit. Deploys are manual
+  (see [`operations.md`](operations.md)).
 
 ## Open items
 

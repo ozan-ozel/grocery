@@ -287,7 +287,7 @@ their own: `/api/saved-meals` is a `vercel.json` rewrite onto `api/personal-plan
 **Supabase keep-alive.** A Free Supabase project is paused after a week with too little database activity, so
 `vercel.json` `crons` calls `/api/keep-alive` three times a day (03, 11, 19 UTC; Hobby allows one run per day per
 cron entry, anywhere within the hour). The route needs no session and no env var beyond `SUPABASE_URL` /
-`SUPABASE_ANON_KEY`; it reads one `nutrition` row and returns `{ ok: true }`. Crons call the **production**
+`SUPABASE_ANON_KEY`; it reads one `nutrition` row and returns `{ ok: true, commit }`. Crons call the **production**
 deployment only, so they start with the next `deploy:prod`. Supabase does not guarantee that any amount of
 traffic prevents a pause; if the warning email arrives anyway, check the cron runs and their logs in Vercel.
 A new endpoint therefore needs an existing function to absorb it, or one of the above to give way. The function
