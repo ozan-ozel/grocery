@@ -29,7 +29,31 @@ function recheckSession(): Promise<boolean> {
   return sessionCheck;
 }
 
+// While the app runs offline from a remembered identity (see useAuth), no
+// user-scoped request may leave: the cookie could belong to a different account
+// than the lists on screen. Reads wait for the identity check and then run, so
+// everything that loads at boot loads late instead of failing. Writes fail like
+// a dropped connection; the list sync retries, and a write computed before the
+// wait must not be replayed after it.
+let held: Promise<boolean> | null = null;
+let settleHeld: ((confirmed: boolean) => void) | null = null;
+
+export function holdRequests() {
+  if (held) return;
+  held = new Promise((resolve) => (settleHeld = resolve));
+}
+
+export function releaseRequests(sameUser: boolean) {
+  settleHeld?.(sameUser);
+  held = null;
+  settleHeld = null;
+}
+
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  if (held) {
+    const isRead = (init?.method ?? "GET") === "GET" || (init?.method === "POST" && input.endsWith("/api/nutrition"));
+    if (!isRead || !(await held)) throw new TypeError("offline: identity not confirmed");
+  }
   const res = await fetch(input, init);
   if (res.status !== 401) return res;
   if (!(await recheckSession())) return res;

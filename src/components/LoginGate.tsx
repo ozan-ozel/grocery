@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 
 type Props = {
   onSignIn: () => void;
+  unreachable?: boolean; // the session couldn't be checked, not "signed out"
 };
 
 // Set by api/auth-callback.ts's error redirect (see
@@ -15,7 +16,22 @@ function hasAuthError(): boolean {
   );
 }
 
-export function LoginGate({ onSignIn }: Props) {
+export function LoginGate({ onSignIn, unreachable }: Props) {
+  if (unreachable) {
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col items-center justify-center gap-6 px-5 text-center">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Bağlantı yok</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            İnternet bağlantını kontrol edip tekrar dene.
+          </p>
+        </div>
+        <Button type="button" onClick={() => window.location.reload()} className="w-full">
+          Tekrar dene
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col items-center justify-center gap-6 px-5">
       <div className="text-center">

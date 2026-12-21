@@ -1,4 +1,6 @@
 import { lazy, Suspense, useMemo, useRef } from "react";
+import { CloudOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { AppHeader } from "@/components/AppHeader";
 import { AppShoppingTabs } from "@/components/AppShoppingTabs";
@@ -48,6 +50,7 @@ export function App() {
   const {
     session,
     checked,
+    unreachable,
     signInWithGoogle,
     signOut,
     deleteAccount,
@@ -59,9 +62,11 @@ export function App() {
 
   // User-scoped hooks can persist cached data on mount. Wait for the cookie's
   // confirmed identity before mounting them: a remembered user may differ
-  // from the current cookie after an account switch.
+  // from the current cookie after an account switch. With no connection at all
+  // useAuth hands over the remembered user as `offline`, and apiFetch holds
+  // every request until that identity is confirmed.
   if (!checked) return <AppBootSkeleton section={bootSection} />;
-  if (!session?.userId) return <LoginGate onSignIn={signInWithGoogle} />;
+  if (!session?.userId) return <LoginGate onSignIn={signInWithGoogle} unreachable={unreachable} />;
 
   return (
     <AppShell
@@ -69,6 +74,7 @@ export function App() {
       onSignOut={signOut}
       onDeleteAccount={deleteAccount}
       currentUserId={session.userId}
+      offline={!!session.offline}
     />
   );
 }
@@ -493,10 +499,12 @@ function AppShell({
   onSignOut,
   onDeleteAccount,
   currentUserId,
+  offline,
 }: {
   onSignOut: () => void;
   onDeleteAccount: (feedback: DeleteFeedback) => Promise<void>;
   currentUserId: string | null;
+  offline: boolean;
 }) {
   const {
     theme,
@@ -526,7 +534,7 @@ function AppShell({
     consumeFreshTenantId,
   } = useTenants();
 
-  const { state, setState, updateState, stateRef, hydrated } = useListSync(
+  const { state, setState, updateState, stateRef, syncStatus, hydrated } = useListSync(
     activeTenantId,
     consumeFreshTenantId,
   );
@@ -585,7 +593,7 @@ function AppShell({
   // that looks interactive but does nothing (see Finding 3 of the
   // 2026-09-03 final review).
   function selectSection(next: Section) {
-    if (onboarding.status === "unseen") onboarding.skip();
+    if (onboarding.status === "unseen" && !offline) onboarding.skip();
     setSection(next);
   }
 
@@ -664,7 +672,24 @@ function AppShell({
         className="pt-3 pb-[var(--kb-inset,0px)]"
         onTouchStart={swipeTabs.onTouchStart as never}
         onTouchEnd={swipeTabs.onTouchEnd as never}>
-        {onboarding.status === "unseen" && personalization.remoteChecked ? (
+        {(offline || syncStatus === "offline") && (
+          <p
+            role="status"
+            className="mb-3 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+            <CloudOff className="size-4 shrink-0" />
+            Çevrimdışısın. Listede yaptıkların bağlantı gelince eşitlenir.
+          </p>
+        )}
+        {offline && section !== "alisveris" ? (
+          <div className="flex flex-col items-center gap-4 py-16 text-center">
+            <p className="text-sm text-muted-foreground">
+              Bu bölüm için internet bağlantısı gerekiyor.
+            </p>
+            <Button type="button" onClick={() => selectSection("alisveris")}>
+              Alışveriş listesine git
+            </Button>
+          </div>
+        ) : onboarding.status === "unseen" && personalization.remoteChecked ? (
           <OnboardingQuickSetup
             initialProfile={personalization.profile}
             onFinish={answers => {

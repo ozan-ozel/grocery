@@ -27,6 +27,7 @@ import type { State } from "./store";
 const SESSION_KEY = "grocery.session.v1";
 const ACTIVE_TENANT_KEY = "grocery.activeTenant.v1";
 const STATE_KEY_PREFIX = "grocery.state.v1:";
+const SYNC_BASE_KEY_PREFIX = "grocery.syncBase.v1:";
 
 export type SessionHint = { email: string | null; userId: string };
 
@@ -118,10 +119,22 @@ export function saveCachedState(tenantId: string, state: State) {
   writeJson(stateKey(tenantId), state);
 }
 
+// The last state both this device and the server agreed on. The difference
+// between it and the cached state is what this device still owes the server —
+// see src/lib/syncMerge.ts.
+export function loadSyncBase(tenantId: string): State | null {
+  const parsed = readJson(`${SYNC_BASE_KEY_PREFIX}${tenantId}`);
+  return isCachedState(parsed) ? parsed : null;
+}
+
+export function saveSyncBase(tenantId: string, state: State) {
+  writeJson(`${SYNC_BASE_KEY_PREFIX}${tenantId}`, state);
+}
+
 // -------- clearing -----------------------------------------------------------
 
 // Wipes every boot cache: the identity hint, the remembered tenant, and the
-// cached state of *all* tenants, not just the active one. Called on sign-out,
+// cached state (and sync base) of *all* tenants, not just the active one. Called on sign-out,
 // on account deletion, whenever /api/auth-session confirms there is no session,
 // and whenever it returns a different user than the hint claimed — so a shared
 // browser can't paint the previous account's lists on the next visit.
@@ -130,7 +143,7 @@ export function clearBootCaches() {
     const stale: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith(STATE_KEY_PREFIX)) stale.push(key);
+      if (key?.startsWith(STATE_KEY_PREFIX) || key?.startsWith(SYNC_BASE_KEY_PREFIX)) stale.push(key);
     }
     for (const key of stale) localStorage.removeItem(key);
     localStorage.removeItem(SESSION_KEY);
