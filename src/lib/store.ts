@@ -142,27 +142,6 @@ export function writeMealDateToUrl(date: string) {
   writeUrlParam(MEAL_DATE_QUERY_PARAM, date);
 }
 
-/**
- * Splits a typed line into a name and a quantity so people can type
- * naturally: "2 süt", "domates 500g", "zeytinyağı".
- */
-export function parseEntry(raw: string): { name: string; qty: string } {
-  const text = raw.trim().replace(/\s+/g, " ");
-  if (!text) return { name: "", qty: "" };
-
-  const trailing = text.match(/^(.+?)\s+(\d+[\d.,]*\s?[a-zA-ZçÇğĞıİöÖşŞüÜ]{0,4})$/);
-  if (trailing) return { name: titleCase(trailing[1]), qty: trailing[2] };
-
-  const leading = text.match(/^(\d+[\d.,]*\s?[a-zA-ZçÇğĞıİöÖşŞüÜ]{0,4})\s+(.+)$/);
-  if (leading) return { name: titleCase(leading[2]), qty: leading[1] };
-
-  return { name: titleCase(text), qty: "" };
-}
-
-function titleCase(s: string) {
-  return s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1);
-}
-
 export type CatalogEntry = {
   name: string;
   count: number; // how many lists it has appeared on

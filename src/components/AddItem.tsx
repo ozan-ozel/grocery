@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { parseEntry, type CatalogEntry } from "@/lib/store";
+import { type CatalogEntry } from "@/lib/store";
+import { parseEntries, parseEntry, titleCase, type ParsedEntry } from "@/lib/entryParser";
 import { isCloseMatch } from "@/lib/fuzzyMatch";
 import { useFoodCatalog } from "@/hooks/useFoodCatalog";
 import { useRevealAboveKeyboard } from "@/hooks/useVisualViewport";
@@ -56,6 +57,10 @@ export function AddItem({ catalog, onAdd, isOnList }: Props) {
   // letting the user pick the correct spelling before it's ever committed
   // as a new item.
   const query = parseEntry(value).name.toLocaleLowerCase("tr-TR").trim();
+  // Two or more items in the field ("süt artı ekmek"): the panel previews what
+  // will be added instead of suggesting matches for the whole line.
+  const entries = useMemo(() => parseEntries(value), [value]);
+  const isMulti = entries.length > 1;
   const matches = useMemo(() => {
     // No query: "en çok alınan" must stay honest, so it's history-only —
     // a never-bought item can't claim to be most-bought.
@@ -74,26 +79,25 @@ export function AddItem({ catalog, onAdd, isOnList }: Props) {
   }, [query, catalog, searchCatalog]);
 
   const visibleCount = query || expanded ? EXPANDED_SUGGESTIONS : DEFAULT_SUGGESTIONS;
-  const suggestions = matches.slice(0, visibleCount);
+  const suggestions = isMulti ? [] : matches.slice(0, visibleCount);
 
   // The suggestion panel drops below the input; on a phone the soft keyboard
   // can cover its lower half. Scrolls it above the keyboard as it opens and as
   // typing narrows it — never past the sticky list header, which the input
   // would otherwise be scrolled up underneath.
   useRevealAboveKeyboard(
-    open && suggestions.length > 0,
+    open && (isMulti || suggestions.length > 0),
     panelRef,
     inputRef,
-    suggestions.length,
+    isMulti ? entries.length : suggestions.length,
     () =>
       document.querySelector("[data-sticky-header]")?.getBoundingClientRect()
         .bottom ?? 0,
   );
 
-  function commit(raw: string, qtyHint?: string) {
-    const { name, qty } = parseEntry(raw);
-    if (!name) return;
-    onAdd(name, qty || qtyHint || "");
+  function commit(items: ParsedEntry[]) {
+    if (items.length === 0) return;
+    for (const { name, qty } of items) onAdd(name, qty);
     setValue("");
     setActive(-1);
     setExpanded(false);
@@ -104,6 +108,12 @@ export function AddItem({ catalog, onAdd, isOnList }: Props) {
     // reopens the panel the moment a character lands.
     setOpen(false);
     inputRef.current?.focus();
+  }
+
+  // A suggestion is already a finished name, so it's added as is: parsing it
+  // would read "dana kıyma yüzde 15 yağ" as an amount.
+  function commitSuggestion(entry: CatalogEntry) {
+    commit([{ name: titleCase(entry.name), qty: entry.lastQty }]);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -118,8 +128,8 @@ export function AddItem({ catalog, onAdd, isOnList }: Props) {
       const picked = suggestions[active];
       // Read the element directly: a fast typist can hit Enter before
       // the controlled value has flushed back through state.
-      if (picked) commit(picked.name, picked.lastQty);
-      else commit((e.target as HTMLInputElement).value);
+      if (picked) commitSuggestion(picked);
+      else commit(parseEntries((e.target as HTMLInputElement).value));
     } else if (e.key === "Escape") {
       setActive(-1);
       setOpen(false);
@@ -161,6 +171,20 @@ export function AddItem({ catalog, onAdd, isOnList }: Props) {
             setOpen(true);
           }}
           onKeyDown={onKeyDown as never}
+          onPaste={(e: ClipboardEvent) => {
+            // A single-line input drops line breaks, which would glue a pasted
+            // list together; turn them into separators instead.
+            const text = e.clipboardData?.getData("text") ?? "";
+            if (!/[\r\n]/.test(text.trim())) return;
+            e.preventDefault();
+            const el = e.target as HTMLInputElement;
+            const start = el.selectionStart ?? el.value.length;
+            const end = el.selectionEnd ?? start;
+            const line = text.trim().split(/\s*[\r\n]+\s*/).join(" + ");
+            setValue(el.value.slice(0, start) + line + el.value.slice(end));
+            setActive(-1);
+            setOpen(true);
+          }}
         />
         {value && (
           <button
@@ -178,6 +202,34 @@ export function AddItem({ catalog, onAdd, isOnList }: Props) {
           </button>
         )}
       </div>
+
+      {open && isMulti && (
+        <div
+          ref={panelRef}
+          className="absolute z-20 mt-1 w-full origin-top overflow-hidden rounded-md border border-border bg-card shadow-sm transition-[opacity,transform] duration-150 starting:scale-95 starting:opacity-0">
+          <ul
+            aria-label="Eklenecek ürünler"
+            className="max-h-[min(18rem,calc(var(--visual-vh,100dvh)-15rem))] overflow-y-auto overscroll-contain py-1">
+            {entries.map((entry) => (
+              <li
+                key={entry.name}
+                className="flex items-baseline justify-between gap-3 px-3 py-1.5 text-sm">
+                <span className="min-w-0 break-words">{entry.name}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {isOnList(entry.name) ? "listede" : entry.qty}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onMouseDown={(e: Event) => e.preventDefault()}
+            onClick={() => commit(entries)}
+            className="w-full border-t border-border px-3 py-2.5 text-center text-sm font-medium transition-colors hover:bg-accent active:bg-accent">
+            {entries.length} ürünü ekle
+          </button>
+        </div>
+      )}
 
       {open && suggestions.length > 0 && (
         <div
@@ -201,7 +253,7 @@ export function AddItem({ catalog, onAdd, isOnList }: Props) {
                     disabled={already}
                     onMouseDown={(e: Event) => e.preventDefault()}
                     onMouseEnter={() => setActive(i)}
-                    onClick={() => commit(entry.name, entry.lastQty)}
+                    onClick={() => commitSuggestion(entry)}
                     className={cn(
                       "flex w-full items-baseline justify-between px-3 py-2.5 text-left text-sm transition-colors",
                       already

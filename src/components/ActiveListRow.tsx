@@ -3,7 +3,8 @@ import { Check, Pencil, Trash2, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { categorizeSync } from "@/lib/categorization/categorizeLazy";
-import { parseEntry, type AnyCategoryId, type Item } from "@/lib/store";
+import { type AnyCategoryId, type Item } from "@/lib/store";
+import { parseEntry } from "@/lib/entryParser";
 import type { MergedCategory } from "@/lib/categorization/userCategories";
 import { scaledNutritionForItem, type NutritionMap } from "@/lib/nutrition";
 
