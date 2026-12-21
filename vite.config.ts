@@ -29,6 +29,8 @@ function serviceWorker(): Plugin {
           "/",
           "/manifest.webmanifest",
           "/icons/icon-192.png",
+          "/brand/mark-light.png",
+          "/brand/mark-dark.png",
           ...files.map((f) => `/${f}`),
         ];
         this.emitFile({

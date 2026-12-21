@@ -332,6 +332,13 @@ it was removed as dead code (the old, now-historical `docs/archive/roadmap.md` #
 ## Offline & PWA
 
 - **Installable:** `public/manifest.webmanifest` and `public/icons/`.
+- **Logo and boot splash:** a handwritten lowercase g (drawn with ChatGPT, then redrawn in the exact theme colours):
+  red on pine-black for the light theme, blue on slate for Arduvaz. `public/brand/mark-{light,dark}.png` feed `BrandMark`
+  in `src/components/BrandMark.tsx`, whose splash markup is repeated inside `#app` in `index.html` (painted before the
+  script runs, then replaced by `BootSplash`); CSS on `data-theme` picks the image. The home-screen icons in
+  `public/icons/` are the red one only: Android does not switch a web app's icon by theme. The inline theme script in
+  `index.html` applies the saved theme before that first paint; editing it changes the `sha256-` hash the CSP in
+  `vercel.json` must carry.
 - **Opening without a connection:** `pwa/sw.js` is a template that `vite.config.ts` fills with the built file list and
   emits as `/sw.js` (registered in production builds only). Pages are network-first with a 4 s limit, built files
   come from the cache, and `/api/*` is never touched. There is no `skipWaiting`, so an open page keeps its own chunks.
