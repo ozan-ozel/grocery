@@ -225,8 +225,8 @@ npm run build         # tsc -b (typecheck src/) && vite build -> dist/
 npm run preview       # serve the built dist/ (still no /api/*)
 npm run vercel:dev    # vercel dev — the real local stack: Vite + every api/*.ts, proxied on :3000.
                        #   This is what production actually runs (env: see docs/operations.md § Environment).
-npm run deploy        # vercel — preview deploy (throwaway URL), manual
-npm run deploy:prod   # vercel --prod — production deploy, manual
+npm run deploy        # scripts/deploy.mjs (vercel + commit stamp) — preview deploy (throwaway URL), manual
+npm run deploy:prod   # same with --prod — production deploy, manual
 ```
 
 **Local env for `vercel dev`.** It never reads `.env.local`; it uses the repo-root `.env` if one exists (which

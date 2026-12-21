@@ -7,6 +7,8 @@ export default defineConfig({
   // @preact/preset-vite already aliases react / react-dom / react/jsx-runtime
   // to preact/compat, which is what lets shadcn + Radix run on Preact.
   plugins: [preact(), tailwindcss()],
+  // Commit stamped by scripts/deploy.mjs (--build-env APP_COMMIT); "dev" otherwise.
+  define: { __APP_COMMIT__: JSON.stringify(process.env.APP_COMMIT || "dev") },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
   },

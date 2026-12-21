@@ -11,8 +11,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "vercel:dev": "vercel dev",
-    "deploy": "vercel",
-    "deploy:prod": "vercel --prod",
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:prod": "node scripts/deploy.mjs --prod",
     "kill-ports": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/kill-ports.ps1",
     "agent-session": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-session.ps1",
     "agent-mint": "node scripts/agent-mint.mjs"

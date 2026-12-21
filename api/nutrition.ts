@@ -145,7 +145,7 @@ async function handleKeepAlive(): Promise<Response> {
       headers: { apikey: anonKey, authorization: `Bearer ${anonKey}`, accept: "application/json" },
     });
     if (!res.ok) return json({ error: `supabase ${res.status}` }, 502);
-    return json({ ok: true }, 200);
+    return json({ ok: true, commit: process.env.APP_COMMIT ?? null }, 200);
   } catch (err) {
     console.error("keep-alive failed", err);
     return json({ error: "supabase unreachable" }, 502);
