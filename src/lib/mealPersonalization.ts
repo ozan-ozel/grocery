@@ -29,6 +29,18 @@ export type PersonalProfile = {
   allergenExclusions: AllergenClassExclusion[];
 };
 
+// Up to two named plans per account (see src/lib/personalPlans.ts). The body is
+// everything that differs between plans; food and allergen exclusions are shared.
+export type PlanBody = Omit<PersonalProfile, "foodExclusions" | "allergenExclusions">;
+export type PlanSlot = 1 | 2;
+export type PersonalPlans = {
+  primary: PlanBody;
+  second: PlanBody | null;
+  active: PlanSlot;
+  foodExclusions: FoodExclusion[];
+  allergenExclusions: AllergenClassExclusion[];
+};
+
 export type PersonalTargets = {
   bmi: number;
   bmrKcal: number;

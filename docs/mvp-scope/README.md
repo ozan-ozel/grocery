@@ -7,7 +7,7 @@ One file per `docs/roadmap_v2.md` domain, each mapping that domain to its `nutri
 
 | File | Domain | DEC range | MVP status |
 | --- | --- | --- | --- |
-| [goal-mvp-roadmap.md](goal-mvp-roadmap.md) | A · Goal | DEC-001–004 | `DONE` — maintain/loss/gain selection already shipped |
+| [goal-mvp-roadmap.md](goal-mvp-roadmap.md) | A · Goal | DEC-001–004 | `DONE` — maintain/loss/gain selection already shipped; 2026-12-22: a second, switchable named plan per account (2026-12-22, shipped 2026-12-22, migration 30 applied; see docs/superpowers/plans/2026-12-22-two-personal-plans.md) |
 | [body-composition-mvp.md](body-composition-mvp.md) | E · Body Composition | DEC-025–030 | `NOT_STARTED` — capture-only scope defined, not built |
 | [macros-mvp.md](macros-mvp.md) | F · Macros | DEC-031–040 | `PARTIAL` — carb-band correction shipped 2026-09-15; per-occasion protein consumer shipped 2026-09-23; per-meal macro bounds and dietary-pattern-as-exclusion still open |
 | [hydration-mvp.md](hydration-mvp.md) | H · Hydration | DEC-046–050 | `PARTIAL` — baseline fluid need (DEC-046) implemented; the rest blocked on missing exercise/environmental data |

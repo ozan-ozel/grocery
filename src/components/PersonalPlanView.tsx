@@ -1,7 +1,8 @@
 import { BookOpen, ChevronRight, ExternalLink } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { planningMacros, INCOMPATIBLE_TARGETS_MESSAGE } from "@/lib/planningMacros";
 import { Input } from "@/components/ui/input";
+import { SmoothPillTabs } from "@/components/ui/smooth-pill";
 import { DropdownChevronButton } from "@/components/DropdownChevronButton";
 import { Field, NumberInput, Select } from "@/components/PersonalPlanFields";
 import {
@@ -37,6 +38,7 @@ import { useFoodCatalog } from "@/hooks/useFoodCatalog";
 import { useDetailsTransition } from "@/hooks/useDetailsTransition";
 import { useRevealAboveKeyboard } from "@/hooks/useVisualViewport";
 import { cn } from "@/lib/utils";
+import { PLAN_NAME_MAX } from "@/lib/personalPlans";
 
 // A user only ever picks one of these four — "unclassified" is a migration
 // artifact (Phase 9 §20 Milestone 1), never a choice offered here.
@@ -218,7 +220,21 @@ export function PersonalPlanView({ userId }: Props) {
     setGoal,
     saveError,
     retrySave,
+    plans,
+    activePlan,
+    planNames,
+    switchPlan,
+    addSecondPlan,
+    removeSecondPlan,
+    renamePlan,
   } = useMealPersonalization(userId);
+  // "Bu planı sil" asks for a second tap; the armed state resets after 3 s.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  useEffect(() => {
+    if (!confirmingDelete) return;
+    const timer = window.setTimeout(() => setConfirmingDelete(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [confirmingDelete]);
   const { outOfScope, setOutOfScope } = useScopeAttestation(userId);
   const [showSources, setShowSources] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
@@ -506,13 +522,66 @@ export function PersonalPlanView({ userId }: Props) {
             />
           )}
         </h2>
+        <div className="mt-3 space-y-2">
+          {plans.second ? (
+            <>
+              <SmoothPillTabs
+                surface="page"
+                value={String(activePlan)}
+                onChange={(v: string) => {
+                  setConfirmingDelete(false);
+                  switchPlan(v === "2" ? 2 : 1);
+                }}
+                items={[
+                  { value: "1", label: planNames[0] },
+                  { value: "2", label: planNames[1] ?? "Plan 2" },
+                ]}
+              />
+              {activePlan === 2 && (
+                <div>
+                  <button
+                    type="button"
+                    className="text-xs text-destructive underline"
+                    onClick={() => {
+                      if (confirmingDelete) {
+                        setConfirmingDelete(false);
+                        removeSecondPlan();
+                      } else {
+                        setConfirmingDelete(true);
+                      }
+                    }}>
+                    {confirmingDelete
+                      ? "Silmek için tekrar dokun"
+                      : "Bu planı sil"}
+                  </button>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Alerjiler ve istemediğin besinler iki planda ortak.
+              </p>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                onClick={addSecondPlan}>
+                İkinci plan ekle
+              </button>
+              <p className="text-xs text-muted-foreground">
+                Aynı bilgilerle başlar; hedefini ya da aktiviteni değiştirebilirsin.
+              </p>
+            </>
+          )}
+        </div>
         <div className="mt-3 grid grid-cols-2 gap-3">
-          <Field label="Profil adı">
+          <Field label="Plan adı">
             <Input
               className="h-9 text-sm"
+              maxLength={PLAN_NAME_MAX}
               value={profile.name}
               onInput={(event: Event) =>
-                update("name", (event.target as HTMLInputElement).value)
+                renamePlan(activePlan, (event.target as HTMLInputElement).value)
               }
             />
           </Field>

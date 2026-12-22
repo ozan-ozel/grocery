@@ -1,5 +1,7 @@
 # Goal Classification — MVP
 
+> Status note (2026-12-22): a second, switchable named plan per account (2026-12-22, shipped 2026-12-22, migration 30 applied; see docs/superpowers/plans/2026-12-22-two-personal-plans.md). Goal selection itself is unchanged.
+
 ## Purpose
 
 Capture one clear primary goal before calculating energy and macro targets.

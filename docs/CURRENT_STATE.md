@@ -52,6 +52,11 @@ applied by the owner. Next is the owner's own production test.
 0e. **PWA and offline shopping list: tested only against a fake local backend.** Still to try on real phones:
    Add to Home Screen, Google sign-in inside the installed iPhone app, and an offline edit in a shop. Rules:
    [`architecture.md`](architecture.md) § Offline & PWA.
+0f. **Two personal plans: shipped 2026-12-22, migration 30 applied.** QATEST on local dev passed (add, rename,
+   switch, reload, old-client PUT keeps plan 2, delete). Open: Yemek Planı hides the "Plan:" line when the active
+   plan has no feasible auto target, so the active plan is not shown there.
+0g. **`grocery.personalPlan.v*` caches are not cleared on sign-out** (`clearBootCaches` in `src/lib/bootCache.ts`
+   does not own them). Pre-existing, not fixed by the two-plans work.
 1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
    production were not tested ([10-29-01](session-checkpoints/2026-10-29-01-qatest-account-isolation.md)).
    Cross-device scope attestation still needs a `personal_plan` column (live migration), not implemented.

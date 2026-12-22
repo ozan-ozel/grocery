@@ -69,7 +69,7 @@ parameters. Unblocking one means building its subsystem first, not reasoning har
 
 | DEC | Domain | Label (navigational only) | Readiness | Cat | Note |
 |---|---|---|---|---|---|
-| `DEC-001` | A · Goal | Determine the user's primary goal category (maintenance, weight loss, weight gain, muscle/lean-mass ga… | `COVERED` | G | `PersonalGoal` enum (maintain/loss/gain) already serves goal classification at MVP granularity; the curriculum's fine… |
+| `DEC-001` | A · Goal | Determine the user's primary goal category (maintenance, weight loss, weight gain, muscle/lean-mass ga… | `COVERED` | G | `PersonalGoal` enum (maintain/loss/gain) already serves goal classification at MVP granularity; the curriculum's fine… Second switchable named plan per account added and shipped 2026-12-22 ( see docs/mvp-scope/goal-mvp-roadmap.md). |
 | `DEC-002` | A · Goal | Determine whether a vague or purely qualitative goal statement ("get healthier," "feel better") can be… | `COVERED` | G | Goal is a closed 3-option select, not free text — "vague goal" has no surface to apply to under the current input model |
 | `DEC-003` | A · Goal | Determine how multiple or apparently conflicting stated goals are reconciled or sequenced (e.g. simult… | `COVERED` | G | App has no multi-goal input surface to reconcile — not applicable until such a surface exists |
 | `DEC-004` | A · Goal | Determine whether the goal as stated, or a timeframe implied within it, requires a safety/scope flag b… | `BLOCKED` | E | Exact "implausible timeframe" threshold is an explicit Domain-C judgment call, deferred — do not invent a number |
