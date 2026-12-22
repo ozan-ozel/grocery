@@ -1,6 +1,6 @@
 # Current State
 
-_Last updated: 2026-12-21._
+_Last updated: 2026-12-22._
 
 This file describes the current project state and how to continue from it. It is not a historical session log,
 architecture document, roadmap, or task archive. The historical record of past sessions is a separate thing:
@@ -8,18 +8,18 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-A product relaunch is being prepared. The nutrition catalog, portion and planning-macro polish is finished
-on `fix/catalog-portions-polish`, verified live locally, and is being merged to `master` (with the
-account-isolation fix `d822122`) and deployed to production at the owner's request. Migration 29 has been
-applied by the owner. Next is the owner's own production test.
+Polish batch for the relaunch, being merged to `master` and deployed to production at the owner's request:
+light-theme splash logo, decimal-comma number input, a lighter Arduvaz theme with a theme-coloured active-tab
+ring, and an edit lock (Düzenle / Kaydet / Vazgeç) on the Kişisel Plan profile. All four were tried on the
+owner's phone through the local dev server. Next is the owner's check of the production deploy.
 
 ## Current State
 
-- **Repo (verified with git):** `master` and `origin/master` are both at `1ebe9b4`. The account-isolation fix
-  is committed locally as `d822122` on `fix/account-switch-profile-isolation`. It is not merged or pushed.
-  The current branch `fix/catalog-portions-polish` is based on `d822122`; its commit carries this file, and
-  merging it into `master` also brings that fix. Recorded before that commit.
-- **In flight (catalog polish):**
+- **Repo (verified with git):** `master` and `origin/master` are both at `51901d9`. Four stacked local commits
+  (`f3424e4` splash logo on `fix/light-splash-logo`, `34a49b0` decimal input on `fix/decimal-number-input`,
+  `b4a3c38` theme on `feature/lighter-dark-theme`, `a17ef65` edit lock on `feature/personal-plan-edit-lock`)
+  are being merged into `master` one branch at a time. Recorded before the commit that carries this file.
+- **Catalog polish (earlier, shipped):**
   - **Code:** the catalog code was written by a Codex session and reviewed here. `npm run build` passes.
   - **Data:** `supabase/29-nutrition-catalog-polish.sql` is applied live (103 rows, 98 active, 35 with
     allergen mappings). `data/ready-meals.json` has dry-weight portions and new canned and snack meals.
@@ -27,13 +27,14 @@ applied by the owner. Next is the owner's own production test.
   - **Docs:** the docs and the roadmap/mvp-scope/DEC trio (DEC-056/061/066) are updated.
   - Evidence: [10-29-02](session-checkpoints/2026-10-29-02-catalog-portions-polish.md). Data decisions:
     [`data/catalog-review-2026-10-29.md`](../data/catalog-review-2026-10-29.md).
-- **QA environment:** the local server was stopped via `agent-session down`. `.vercelignore` was restored by
-  hand and has no git diff.
+- **QA environment:** the local server and the ngrok tunnel were stopped (MOBILEDOWN). `agent-session down`
+  failed to restore `.vercelignore` again; it was restored by hand and has no git diff.
 - **Other local branches:** left untouched. The remote-only `origin/docs/organize-roadmap-mvp-files` branch
   remains unexamined.
 - **Worktree: one exists** — `D:/CodeSpace/grocery.worktrees/simple-test-setup` on `agents/simple-test-setup`
   (`e999c02`), despite the no-worktrees rule. Not created by these sessions; left for the owner to remove.
-- **Recently shipped to `master` (all pushed):** rename/sources/safety (`1ebe9b4`); relaunch audit (`d2adb35`); SN4 book citation in Kişisel Plan sources (`6e65f11`); meal-plan UI
+- **Recently shipped to `master` (all pushed):** meal-plan active-plan label (`51901d9`); two personal plans
+  (`0be9efc`); white home-screen icon (`140d1aa`); rename/sources/safety (`1ebe9b4`); relaunch audit (`d2adb35`); SN4 book citation in Kişisel Plan sources (`6e65f11`); meal-plan UI
   polish batch (`75abe85`); MOBILEUP/MOBILEDOWN docs (`3d0dc77`); DEC-033 protein-target consumer (`a1aad83`..`d77c0ef`).
 - **Deploy state:** `GET /api/keep-alive` and the bottom of Settings show the live commit. Deploys are manual
   (see [`operations.md`](operations.md)).
@@ -55,6 +56,9 @@ applied by the owner. Next is the owner's own production test.
 0f. **Two personal plans: shipped 2026-12-22, migration 30 applied.** QATEST on local dev passed (add, rename,
    switch, reload, old-client PUT keeps plan 2, delete). Yemek Planı shows "Plan: <name>" whenever two plans
    exist, also when the active plan has no feasible auto target.
+0h. **Kişisel Plan edit lock: profile edits save only on Kaydet.** Onboarding and the "Önerilmesin" exclusions
+   still save as they change. Leaving via browser back or closing the app drops an unsaved draft without asking
+   (only in-app section and plan switches are guarded).
 0g. **`grocery.personalPlan.v*` caches are not cleared on sign-out** (`clearBootCaches` in `src/lib/bootCache.ts`
    does not own them). Pre-existing, not fixed by the two-plans work.
 1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
@@ -83,8 +87,9 @@ applied by the owner. Next is the owner's own production test.
 
 ## Next Step
 
-The owner tests the production deploy: catalog, portions, snack slot, planning macros and account switching.
-Report any failures as new open items.
+The owner tests the production deploy: the Kişisel Plan edit lock, decimal entry (e.g. "71,6"), the lighter
+Arduvaz theme and the splash logo on an installed phone (the service-worker version changes, so it should
+update). Report any failures as new open items.
 
 ## Constraints and decisions that affect continuation
 
