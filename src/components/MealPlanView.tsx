@@ -471,7 +471,9 @@ export function MealPlanView({
               onPersonalize={onOpenPersonalPlan}
             />
           )}
-          {personalPlans.second && !outOfScope && planningTarget && (
+          {/* Shown even when the active plan has no feasible target, so the
+              user can tell which plan produced the message above. */}
+          {personalPlans.second && !outOfScope && (
             <p className="px-1 text-xs text-muted-foreground">
               Plan: {planNames[activePlan - 1]}
             </p>
