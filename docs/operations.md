@@ -65,7 +65,7 @@ ports (`agent-session` enforces this by PID + process start time).
 to the one-off `scripts/upload-nutrition.ts` seeding script — it does not cover `SUPABASE_ANON_KEY`, which the
 functions also need.
 
-### 3.2 Local env for `vercel dev` (Vercel CLI 59.7.0)
+### 3.2 Local env for `vercel dev` (Vercel CLI 59.26.0)
 
 `vercel dev` reads the repo-root `.env` for local functions and does **not** read `.env.local` (the dev server's
 env loader only looks at `.env` / `.env.build`; without a `.env` it falls back to the linked project's Development
@@ -82,6 +82,13 @@ deployed. `vercel env pull` writes `.env.local` by default — never run it bare
 
 The server reads its env at startup: after a rotation, a running `vercel dev` keeps the value it started with
 until it is restarted.
+
+Moving the CLI from 59.7 to 59.26 (2026-12-22) dropped the existing login: the new CLI keeps its credentials
+elsewhere and asks for `vercel login` again before `vercel dev` or a deploy will run. In the Claude desktop app a
+login made in the developer's own terminal is not visible to Claude's shell (the app sees its own copy of
+`%APPDATA%`), so Claude's environment needed its own device login (`vercel login`, approved by the developer in
+the browser). The `.env` behaviour above was re-checked on 59.26 (`/api/agent-login?_debug=1` answered
+`{"ready":true}`).
 
 ### 3.3 Server-only
 
