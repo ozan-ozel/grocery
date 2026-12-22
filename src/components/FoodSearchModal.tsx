@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import type { Nutrition } from "@/lib/nutrition";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 type Props = {
   title: string;
@@ -32,7 +33,7 @@ export function FoodSearchModal({
     : activeFoods.slice(0, 30);
 
   function handleSelect(food: Nutrition) {
-    const quantityG = Number(quantity);
+    const quantityG = parseDecimal(quantity);
     if (!Number.isFinite(quantityG) || quantityG <= 0) return;
     onSelect(food, quantityG);
     resetModal();
@@ -73,24 +74,24 @@ export function FoodSearchModal({
               <h3 className="font-semibold text-foreground">{selected.name_tr}</h3>
               <p className="mt-1 text-xs text-muted-foreground">{selected.preparation_state ?? "Çiğ / kuru yenilebilir ağırlık; hazır üründe etiketi kontrol et."}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {Math.round(selected.kcal_per_100 * (Number(quantity) / 100))} kcal
+                {Math.round(selected.kcal_per_100 * (parseDecimal(quantity) / 100))} kcal
               </p>
             </div>
             <input
-              type="number"
+              type="text"
               inputMode="decimal"
               min="1"
               step="1"
               value={quantity}
-              onChange={(e) => setQuantity((e.target as HTMLInputElement).value)}
+              onChange={(e) => setQuantity(sanitizeDecimal((e.target as HTMLInputElement).value))}
               className="ledger w-24 rounded border border-border px-2 py-1.5 text-right text-sm"
               aria-label="Quantity"
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            P: {Math.round(selected.protein_g * (Number(quantity) / 100))}g · K:{" "}
-            {Math.round(selected.carbs_g * (Number(quantity) / 100))}g · Y:{" "}
-            {Math.round(selected.fat_g * (Number(quantity) / 100))}g
+            P: {Math.round(selected.protein_g * (parseDecimal(quantity) / 100))}g · K:{" "}
+            {Math.round(selected.carbs_g * (parseDecimal(quantity) / 100))}g · Y:{" "}
+            {Math.round(selected.fat_g * (parseDecimal(quantity) / 100))}g
           </p>
           <div className="flex gap-2">
             <button

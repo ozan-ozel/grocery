@@ -3,6 +3,7 @@ import { MealFoodPicker } from "@/components/MealFoodPicker";
 import type { Nutrition } from "@/lib/nutrition";
 import type { FoodExclusion, AllergenClassExclusion } from "@/lib/foodExclusions";
 import type { BatchCompositionItem } from "@/lib/preparationBatch";
+import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 type Props = {
   items: BatchCompositionItem[];
@@ -38,14 +39,14 @@ export function MealCompositionEditor({
               className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
               <span className="min-w-0 flex-1 truncate">{item.foodId}</span>
               <Input
-                type="number"
+                type="text"
                 inputMode="decimal"
                 min="1"
                 step="1"
                 value={item.quantityG > 0 ? item.quantityG : ""}
                 aria-label={`${item.foodId} miktarı (gram)`}
                 onInput={(event: Event) => {
-                  const value = Number((event.target as HTMLInputElement).value);
+                  const value = parseDecimal(sanitizeDecimal((event.target as HTMLInputElement).value));
                   setQuantity(index, Number.isFinite(value) ? value : 0);
                 }}
                 className="ledger h-8 w-20 px-2 text-right tabular-nums"

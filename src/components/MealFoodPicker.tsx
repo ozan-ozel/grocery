@@ -12,6 +12,7 @@ import {
   type FoodExclusion,
   type AllergenClassExclusion,
 } from "@/lib/foodExclusions";
+import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 type Props = {
   foods: Nutrition[];
@@ -78,7 +79,7 @@ export function MealFoodPicker({
 
   function confirmAdd() {
     if (!selected) return;
-    const quantityG = Number(quantity);
+    const quantityG = parseDecimal(quantity);
     if (!Number.isFinite(quantityG) || quantityG <= 0) return;
     onAdd(selected.name_tr, quantityG);
     reset();
@@ -104,14 +105,14 @@ export function MealFoodPicker({
         <div className="flex items-center gap-2">
           <span className="flex-1 text-sm">{selected.name_tr}</span>
           <Input
-            type="number"
+            type="text"
             inputMode="decimal"
             min="1"
             step="1"
             value={quantity}
             aria-label={`${selected.name_tr} miktarı (gram)`}
             onInput={(event: Event) =>
-              setQuantity((event.target as HTMLInputElement).value)
+              setQuantity(sanitizeDecimal((event.target as HTMLInputElement).value))
             }
             className="ledger h-9 w-20 px-2 text-right tabular-nums"
           />

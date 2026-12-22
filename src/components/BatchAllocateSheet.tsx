@@ -12,6 +12,7 @@ import {
 } from "@/lib/foodExclusions";
 import { batchDateLabel, hasRemaining } from "@/lib/preparationBatch";
 import type { BatchWithRemaining } from "@/hooks/useBatches";
+import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 type Props = {
   subtitle: string;
@@ -120,7 +121,7 @@ function AllocationRow({
     };
   }, []);
 
-  const grams = Number(gramsText);
+  const grams = parseDecimal(gramsText);
   const valid = Number.isFinite(grams) && grams > 0;
   const over = valid && grams > remainingG;
 
@@ -141,13 +142,13 @@ function AllocationRow({
       </div>
       <div className="flex items-center gap-2">
         <Input
-          type="number"
+          type="text"
           inputMode="decimal"
           min="1"
           step="1"
           value={gramsText}
           aria-label={`${name} miktarı (gram)`}
-          onInput={(event: Event) => setGramsText((event.target as HTMLInputElement).value)}
+          onInput={(event: Event) => setGramsText(sanitizeDecimal((event.target as HTMLInputElement).value))}
           className="ledger h-9 w-20 px-2 text-right tabular-nums"
         />
         <span className="text-xs text-muted-foreground">g</span>

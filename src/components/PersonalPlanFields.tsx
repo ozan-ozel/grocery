@@ -1,8 +1,9 @@
-import { cloneElement, isValidElement, useId, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { InfoModal } from "@/components/InfoModal";
 import { cn } from "@/lib/utils";
+import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 // Shared with OnboardingQuickSetup (the profile-setup wizard) — kept in its
 // own module, separate from PersonalPlanView, so that a static import of
@@ -100,6 +101,11 @@ export function Field({
   );
 }
 
+// Shown with a comma, the Turkish decimal mark: 71.6 → "71,6".
+function formatDecimal(value: number | string) {
+  return String(value).replace(".", ",");
+}
+
 export function NumberInput({
   value,
   onChange,
@@ -112,17 +118,31 @@ export function NumberInput({
   // Set by Field so its title is a <label htmlFor> for this input.
   id?: string;
 }) {
+  // The field keeps what was typed ("71," mid-entry) and reports the number;
+  // a value changed from outside (another plan) replaces the text.
+  const [text, setText] = useState(() => formatDecimal(value));
+  useEffect(() => {
+    const typed = parseDecimal(text);
+    const current = value === "" ? Number.NaN : Number(value);
+    if ((Number.isNaN(typed) ? 0 : typed) !== (Number.isNaN(current) ? 0 : current)) {
+      setText(formatDecimal(value));
+    }
+    // Only an outside change of `value` resyncs; typing updates both together.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
   return (
     <Input
       id={id}
-      type="number"
+      type="text"
       inputMode="decimal"
-      min="0"
-      step="any"
-      value={value}
-      onInput={(event: Event) =>
-        onChange(Number((event.target as HTMLInputElement).value))
-      }
+      autoComplete="off"
+      value={text}
+      onInput={(event: Event) => {
+        const next = sanitizeDecimal((event.target as HTMLInputElement).value);
+        setText(next);
+        const parsed = parseDecimal(next);
+        onChange(Number.isNaN(parsed) ? 0 : parsed);
+      }}
       className={className}
     />
   );
