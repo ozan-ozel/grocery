@@ -45,8 +45,9 @@ back button closes edit mode) is being merged and deployed. Next is the owner's 
 0b. **Session refresh deployed 2026-12-14, not yet seen live.** The server now refreshes an expired access token
    (`withSessionCookies` in `lib/auth.ts`) and `src/lib/apiFetch.ts` retries once after a 401. Confirm by staying
    signed in past the 1-hour token expiry; also check sign-out and account deletion.
-0c. **Security headers deployed 2026-12-14; CSP is report-only.** Switch `Content-Security-Policy-Report-Only` to
-   enforcing in `vercel.json` once the browser console shows no violations (signed-in pages included).
+0c. **CSP enforced since 2026-12-22.** No violations in a signed-in walk of every section under report-only, and a
+   local load of the built app with the enforcing header worked (scripts, styles, Google Fonts, the inline theme
+   script). The service worker could not be checked locally; confirm it still registers on production.
 0d. **Multi-item voice entry deployed 2026-12-21, not yet tried with real phone dictation.** "artı" / "+" / comma
    split the "Ürün ekle" line (`src/lib/entryParser.ts`). Check how Android and iPhone actually write "artı".
 0e. **PWA and offline shopping list: tested only against a fake local backend.** Still to try on real phones:

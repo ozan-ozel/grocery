@@ -655,10 +655,13 @@ _Verified against code: 2026-09-21 @ 6f93963 (grep of service-role use)._
 - **Response headers:** `vercel.json` `headers` sets, on every route, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, a `Permissions-Policy` denying
   camera/microphone/geolocation/payment/usb, and HSTS (`max-age=63072000; includeSubDomains`). The CSP is
-  **report-only** (`Content-Security-Policy-Report-Only`), not yet enforced: `script-src` allows `'self'` plus the
+  **enforced** (`Content-Security-Policy`, since 2026-12-22, after a signed-in walk through every section showed no
+  violations): `script-src` allows `'self'` plus the
   sha256 of the inline theme script in `index.html` (**recompute the hash if that script changes**), styles allow
   `'unsafe-inline'` and Google Fonts, `connect-src 'self'` plus the two Google Fonts hosts, which the service worker fetches (the app only calls same-origin `/api/*`; it never
-  talks to Supabase directly). Switch to enforcing after a live check shows no violations.
+  talks to Supabase directly). A new external origin (an image host, an analytics script, a direct Supabase call)
+  is blocked until it is added to the matching directive, and a stale inline-script hash leaves the saved theme
+  unapplied before first paint.
 - **What Claude may never touch** (env files, secret values, and every route to them) is `CLAUDE.md`'s secrets
   boundary, not restated here.
 
