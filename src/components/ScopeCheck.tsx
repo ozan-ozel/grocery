@@ -6,14 +6,21 @@ import { SCOPE_QUESTION } from "@/lib/safetyCopy";
 export function ScopeCheck({
   checked,
   onChange,
+  disabled,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
-    <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs text-muted-foreground">
+    <label
+      className={
+        "mt-3 flex items-start gap-2.5 text-xs text-muted-foreground " +
+        (disabled ? "cursor-default" : "cursor-pointer")
+      }>
       <Checkbox
-        className="mt-0.5"
+        className="mt-0.5 disabled:cursor-default disabled:opacity-60"
+        disabled={disabled}
         checked={checked}
         onCheckedChange={value => onChange(value === true)}
       />

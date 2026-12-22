@@ -465,7 +465,13 @@ drives the meal plan's targets. Food and allergen exclusions stay top-level and 
 `PUT` writes `second_plan`/`active_plan` only when the body carries both, so an old client leaves them
 untouched. On the client one shared store per user (`useMealPersonalization`, pure helpers in
 `src/lib/personalPlans.ts`) serves every mount; `profile` is the active plan plus the shared exclusions. Only user
-actions save, and a device that has not loaded the server copy this session sends no plan structure. It does not write meal plans, shopping lists, or the
+actions save, and a device that has not loaded the server copy this session sends no plan structure. In Kişisel
+Plan the profile card is locked until **Düzenle**: edits (plan name, profile fields, the scope attestation) sit
+in a component draft, with the target summary previewing it, and are saved in one go by **Kaydet**
+(`savePlanBody`) or dropped by **Vazgeç**. Leaving with unsaved changes — another bottom-nav section (App's
+`selectSection` goes through `src/lib/leaveGuard.ts`) or the other plan — asks first (`UnsavedChangesDialog`:
+Kaydet / Değişiklikleri at / Düzenlemeye dön). The "Önerilmesin" exclusions are not part of the lock and still
+save as they change; onboarding still writes through `update()`. It does not write meal plans, shopping lists, or the
 legacy `meal_entries` API. The profile collects weight, height, age, an explicit sex-specific
 equation convention, activity level, goal, and optional waist measurement. Gender identity is not
 inferred from the equation convention.

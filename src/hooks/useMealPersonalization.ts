@@ -355,6 +355,14 @@ export function useMealPersonalization(userId: string | null) {
     });
   }
 
+  // Kişisel Plan's edit mode keeps a draft and saves it here in one go: the
+  // active plan's own fields, leaving the shared exclusions as they are now.
+  function savePlanBody(body: PlanBody) {
+    mutate(userId, current =>
+      applyProfile(current, { ...profileOf(current), ...body }),
+    );
+  }
+
   function switchPlan(slot: PlanSlot) {
     mutate(userId, current => switchPlanTo(current, slot), true);
   }
@@ -396,6 +404,7 @@ export function useMealPersonalization(userId: string | null) {
       string,
       string | null,
     ],
+    savePlanBody,
     switchPlan,
     addSecondPlan,
     removeSecondPlan,
