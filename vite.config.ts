@@ -6,6 +6,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 
+const PUBLIC_PRECACHE = ["/manifest.webmanifest", "/icons/icon-192.png", "/brand/mark-light.png", "/brand/mark-dark.png"];
+
 // Emits /sw.js from pwa/sw.js with the list of built files to store for offline
 // use. The version is a hash of the page, whose asset URLs are hashed
 // themselves, so any change to the app installs a new worker.
@@ -23,14 +25,14 @@ function serviceWorker(): Plugin {
         if (!page || page.type !== "asset") this.error("index.html missing from the bundle");
         const version = createHash("sha256")
           .update(template + files.join() + String(page.source))
+          // public/ files are precached under fixed names, so their bytes go into the
+          // version too: a redrawn logo must replace the copy installed phones cached.
+          .update(Buffer.concat(PUBLIC_PRECACHE.map((f) => readFileSync(path.resolve(__dirname, "public" + f)))))
           .digest("hex")
           .slice(0, 12);
         const precache = [
           "/",
-          "/manifest.webmanifest",
-          "/icons/icon-192.png",
-          "/brand/mark-light.png",
-          "/brand/mark-dark.png",
+          ...PUBLIC_PRECACHE,
           ...files.map((f) => `/${f}`),
         ];
         this.emitFile({
