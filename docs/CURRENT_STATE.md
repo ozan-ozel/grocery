@@ -8,17 +8,16 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-Polish batch for the relaunch, being merged to `master` and deployed to production at the owner's request:
-light-theme splash logo, decimal-comma number input, a lighter Arduvaz theme with a theme-coloured active-tab
-ring, and an edit lock (Düzenle / Kaydet / Vazgeç) on the Kişisel Plan profile. All four were tried on the
-owner's phone through the local dev server. Next is the owner's check of the production deploy.
+Relaunch polish, deployed to production at the owner's request. The 2026-12-22 batch (`fa39c6b`: splash logo,
+decimal-comma input, lighter Arduvaz theme with a theme-coloured active-tab ring, Kişisel Plan edit lock) is
+live; the follow-up on `fix/personal-plan-sign-out-and-back-guard` (personal-plan caches cleared on sign-out,
+back button closes edit mode) is being merged and deployed. Next is the owner's check of production.
 
 ## Current State
 
-- **Repo (verified with git):** `master` and `origin/master` are both at `51901d9`. Four stacked local commits
-  (`f3424e4` splash logo on `fix/light-splash-logo`, `34a49b0` decimal input on `fix/decimal-number-input`,
-  `b4a3c38` theme on `feature/lighter-dark-theme`, `a17ef65` edit lock on `feature/personal-plan-edit-lock`)
-  are being merged into `master` one branch at a time. Recorded before the commit that carries this file.
+- **Repo (verified with git):** `master` and `origin/master` are both at `fa39c6b`, which is live. The current
+  branch `fix/personal-plan-sign-out-and-back-guard` (from `fa39c6b`) carries the follow-up and this file.
+  Recorded before that commit.
 - **Catalog polish (earlier, shipped):**
   - **Code:** the catalog code was written by a Codex session and reviewed here. `npm run build` passes.
   - **Data:** `supabase/29-nutrition-catalog-polish.sql` is applied live (103 rows, 98 active, 35 with
@@ -57,10 +56,11 @@ owner's phone through the local dev server. Next is the owner's check of the pro
    switch, reload, old-client PUT keeps plan 2, delete). Yemek Planı shows "Plan: <name>" whenever two plans
    exist, also when the active plan has no feasible auto target.
 0h. **Kişisel Plan edit lock: profile edits save only on Kaydet.** Onboarding and the "Önerilmesin" exclusions
-   still save as they change. Leaving via browser back or closing the app drops an unsaved draft without asking
-   (only in-app section and plan switches are guarded).
-0g. **`grocery.personalPlan.v*` caches are not cleared on sign-out** (`clearBootCaches` in `src/lib/bootCache.ts`
-   does not own them). Pre-existing, not fixed by the two-plans work.
+   still save as they change. The back button closes edit mode and asks first when something changed (checked
+   in Chrome with the browser's back, not on a phone's hardware button); closing the app on a phone still drops
+   an unsaved draft without asking (browsers give no prompt there).
+0g. **Cached personal plans are cleared on sign-out** by `clearBootCaches` (checked: 2 keys before sign-out, 0
+   after, the plan reloaded from the server on sign-in). The scope attestation stays on the device.
 1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
    production were not tested ([10-29-01](session-checkpoints/2026-10-29-01-qatest-account-isolation.md)).
    Cross-device scope attestation still needs a `personal_plan` column (live migration), not implemented.

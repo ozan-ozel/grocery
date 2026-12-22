@@ -385,8 +385,11 @@ already returns nothing for an unreachable household; `requireHouseholdAccess` w
 PUT/POST/PATCH/DELETE still check access strictly first. (3) The session hint is an identity hint, never a token,
 and authorizes nothing — every handler still validates the real cookie.
 
-`clearBootCaches` does not clear the older keys (`grocery.nutrition.v2`, onboarding, theme/prefs); user-scoped
-profile and onboarding keys remain isolated by the confirmed user id. **Not done:**
+`clearBootCaches` also clears every account's cached personal plan (`grocery.personalPlan.v1:*` / `v2:*`; the key
+names live in `bootCache.ts`, and the server copy reloads on the next sign-in). It does not clear the older keys
+(`grocery.nutrition.v2`, onboarding, theme/prefs) or the device-only scope attestation
+(`grocery.scopeAttestation.v1:*`, kept so an opt-out from calorie targets is not silently lost); those remain
+isolated by the confirmed user id. **Not done:**
 `getClaims()` / custom JWT claims (Phase 4d) and the asset work (self-hosted fonts). Open items:
 [CURRENT_STATE.md](CURRENT_STATE.md).
 
@@ -470,7 +473,10 @@ Plan the profile card is locked until **Düzenle**: edits (plan name, profile fi
 in a component draft, with the target summary previewing it, and are saved in one go by **Kaydet**
 (`savePlanBody`) or dropped by **Vazgeç**. Leaving with unsaved changes — another bottom-nav section (App's
 `selectSection` goes through `src/lib/leaveGuard.ts`) or the other plan — asks first (`UnsavedChangesDialog`:
-Kaydet / Değişiklikleri at / Düzenlemeye dön). The "Önerilmesin" exclusions are not part of the lock and still
+Kaydet / Değişiklikleri at / Düzenlemeye dön). Edit mode also pushes a same-URL history entry
+(`src/hooks/useHistoryEntry.ts`), so the phone's back button closes edit mode — asking first when something
+changed — instead of leaving the app; every other way out pops that entry before moving on. A reload or tab
+close with unsaved changes gets the browser's own `beforeunload` prompt (desktop; phones mostly skip it). The "Önerilmesin" exclusions are not part of the lock and still
 save as they change; onboarding still writes through `update()`. It does not write meal plans, shopping lists, or the
 legacy `meal_entries` API. The profile collects weight, height, age, an explicit sex-specific
 equation convention, activity level, goal, and optional waist measurement. Gender identity is not

@@ -42,6 +42,7 @@ import { PLAN_NAME_MAX } from "@/lib/personalPlans";
 import { Button } from "@/components/ui/button";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { setLeaveGuard } from "@/lib/leaveGuard";
+import { useHistoryEntry } from "@/hooks/useHistoryEntry";
 import {
   calculateTargets,
   type PersonalProfile,
@@ -274,13 +275,28 @@ export function PersonalPlanView({ userId }: Props) {
   const shownScope = draft ? draft.scope : outOfScope;
   const shownTargets = draft ? calculateTargets(shown) : targets;
   const dirty = draft !== null && draftDiffers(draft, profile, outOfScope);
-  // The move (another section, the other plan) waiting on the
-  // "Kaydedilmemiş değişiklikler var" answer.
-  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  // The move (another section, the other plan, the back button) waiting on
+  // the "Kaydedilmemiş değişiklikler var" answer. `cancel` runs on
+  // "Düzenlemeye dön".
+  const [pendingLeave, setPendingLeave] = useState<{
+    proceed: () => void;
+    cancel?: () => void;
+  } | null>(null);
+
+  // Back while editing closes edit mode (asking first if something changed)
+  // instead of leaving the app.
+  const backEntry = useHistoryEntry(() => {
+    if (!dirtyRef.current) {
+      setDraft(null);
+      return;
+    }
+    setPendingLeave({ proceed: () => {}, cancel: () => backEntry.push() });
+  });
 
   function startEdit() {
     setConfirmingDelete(false);
     setDraft({ body: bodyFrom(profile), scope: outOfScope });
+    backEntry.push();
   }
 
   function setDraftField<K extends keyof PlanBody>(key: K, value: PlanBody[K]) {
@@ -297,15 +313,16 @@ export function PersonalPlanView({ userId }: Props) {
     setDraft(null);
   }
 
-  // Runs `proceed` now, or after the unsaved-changes answer when there is
-  // something to lose.
+  // Leaves edit mode, then runs `proceed` — now, or after the unsaved-changes
+  // answer when there is something to lose.
   function leaveEdit(proceed: () => void) {
-    if (dirty) {
-      setPendingLeave(() => proceed);
+    const go = () => backEntry.drop(proceed);
+    if (dirtyRef.current) {
+      setPendingLeave({ proceed: go });
       return;
     }
     setDraft(null);
-    proceed();
+    go();
   }
 
   const dirtyRef = useRef(dirty);
@@ -313,12 +330,25 @@ export function PersonalPlanView({ userId }: Props) {
   useEffect(() => {
     if (!editing) return;
     setLeaveGuard(proceed => {
-      if (!dirtyRef.current) return false;
-      setPendingLeave(() => proceed);
+      leaveEdit(proceed);
       return true;
     });
     return () => setLeaveGuard(null);
+    // leaveEdit reads only refs and stable setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
+
+  // Reload or closing the tab with unsaved changes: the browser's own prompt
+  // (desktop browsers show it; phones mostly don't).
+  useEffect(() => {
+    if (!dirty) return;
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
   const [showSources, setShowSources] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const howDetails = useDetailsTransition<HTMLElement>();
@@ -564,18 +594,22 @@ export function PersonalPlanView({ userId }: Props) {
       {pendingLeave && (
         <UnsavedChangesDialog
           onSave={() => {
-            const proceed = pendingLeave;
+            const { proceed } = pendingLeave;
             setPendingLeave(null);
             saveDraft();
             proceed();
           }}
           onDiscard={() => {
-            const proceed = pendingLeave;
+            const { proceed } = pendingLeave;
             setPendingLeave(null);
             setDraft(null);
             proceed();
           }}
-          onCancel={() => setPendingLeave(null)}
+          onCancel={() => {
+            const { cancel } = pendingLeave;
+            setPendingLeave(null);
+            cancel?.();
+          }}
         />
       )}
       <div>
@@ -870,10 +904,19 @@ export function PersonalPlanView({ userId }: Props) {
               type="button"
               variant="outline"
               className="flex-1"
-              onClick={() => setDraft(null)}>
+              onClick={() => {
+                setDraft(null);
+                backEntry.drop();
+              }}>
               Vazgeç
             </Button>
-            <Button type="button" className="flex-1" onClick={saveDraft}>
+            <Button
+              type="button"
+              className="flex-1"
+              onClick={() => {
+                saveDraft();
+                backEntry.drop();
+              }}>
               Kaydet
             </Button>
           </div>
