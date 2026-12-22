@@ -191,7 +191,7 @@ several independent layers with different scopes:
 | Item name → category memory                    | `grocery.itemCategories.v1:<tenantId>` (local cache) + Supabase `item_category_memory` | per tenant        | yes, via `api/item-category-memory.ts`               |
 | UI prefs (theme, swipe mode)                   | `grocery.theme.v1`, `grocery.swipeMode.v1`                                             | device            | no                                                   |
 | Onboarding quick-setup seen?                   | `grocery.onboarding.v1:<userId>`                                                        | device             | no                                                    |
-| Personal plan profile | `grocery.personalPlan.v1:<userId>` (local cache) + Supabase `personal_plan` table | per user | yes, via `api/personal-plan.ts` |
+| Personal plan profile (up to two plans) | `grocery.personalPlan.v2:<userId>` (local cache; `v1:<userId>` still written, primary plan only) + Supabase `personal_plan` table | per user | yes, via `api/personal-plan.ts` |
 | Out-of-scope self-attestation (DEC-012) | `grocery.scopeAttestation.v1:<userId>` = `"out"` (absent = in scope) | per user, per browser | no — browser only; another device asks again |
 | Boot cache (session hint, active tenant, sync base) | `grocery.session.v1`, `grocery.activeTenant.v1`, `grocery.syncBase.v1:<tenantId>` (`src/lib/bootCache.ts`, alongside the `grocery.state.v1:` mirror) | device | no |
 | Nutrition catalog cache | `grocery.nutrition.v2` (`src/lib/nutrition.ts`): `{ row, ts }` per name, entries expire after 5 min; replaced wholesale by `rememberNutrition` after an upload | device | no (cache of `/api/nutrition`) |
@@ -293,7 +293,7 @@ read the migration that creates or alters the table.
 | `item_category_memory` | `01` | `19` | `item-category-memory.ts` |
 | `meal_entries` | `01` and `07`; `combo_id` `12` | `19` | `meal-entries.ts` |
 | `preparation_batches` | `17`; RLS drift fix `18` | `19` | `preparation-batches.ts` |
-| `personal_plan` (per user) | `08`, `09`; exclusions `10`, `13`, `15` | `19` | `personal-plan.ts` |
+| `personal_plan` (per user) | `08`, `09`; exclusions `10`, `13`, `15`; second plan `30` | `19` | `personal-plan.ts` |
 | `saved_meals` (per user) | `28` | `28` | `personal-plan.ts` (`/api/saved-meals`) |
 | `nutrition` (global) | no CREATE in repo; `14`, `16`, `29` alter | `24` (SELECT only) | `nutrition.ts` |
 | `app_private.nutrition_polish_20261029_backup` | `29` | RLS on, no policy; all grants revoked | none (rollback snapshot + applied marker) |
@@ -453,9 +453,18 @@ row JSON both expect.
 The `Kişisel Plan` section is an additive personalization surface. It stores one adult profile per
 signed-in *user*, not per household (a household can have several invited members): a row in the
 `personal_plan` table (`supabase/08-personal-plan.sql`, `09-personal-plan-user-scoped.sql`) served by
-`api/personal-plan.ts` (`GET`/`PUT`), mirrored in a local cache under `grocery.personalPlan.v1:<userId>`
+`api/personal-plan.ts` (`GET`/`PUT`), mirrored in a local cache under `grocery.personalPlan.v2:<userId>`
+(both plans; `v1` is still written with the primary plan's body plus the shared exclusions, for older bundles)
 that paints first while the server copy wins (same pattern as item-category memory); before a session
-exists it falls back to a bare device-local key. It does not write meal plans, shopping lists, or the
+exists it falls back to a bare device-local `v1` key with one plan only.
+
+An account keeps up to **two named plans** (`supabase/30-personal-plan-second-plan.sql`): the top-level columns
+are plan 1, `second_plan` (jsonb, null = none) holds plan 2's body and `active_plan` (1 or 2) says which one
+drives the meal plan's targets. Food and allergen exclusions stay top-level and are shared by both plans.
+`PUT` writes `second_plan`/`active_plan` only when the body carries both, so an old client leaves them
+untouched. On the client one shared store per user (`useMealPersonalization`, pure helpers in
+`src/lib/personalPlans.ts`) serves every mount; `profile` is the active plan plus the shared exclusions. Only user
+actions save, and a device that has not loaded the server copy this session sends no plan structure. It does not write meal plans, shopping lists, or the
 legacy `meal_entries` API. The profile collects weight, height, age, an explicit sex-specific
 equation convention, activity level, goal, and optional waist measurement. Gender identity is not
 inferred from the equation convention.

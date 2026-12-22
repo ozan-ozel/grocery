@@ -80,6 +80,9 @@ export function MealPlanView({
     profile: personalizationProfile,
     hasSavedProfile,
     remoteChecked,
+    plans: personalPlans,
+    activePlan,
+    planNames,
   } = useMealPersonalization(userId);
   // DEC-012: a user outside the app's scope sees no targets or target-based
   // suggestions here; logging, meals and the shopping list still work.
@@ -467,6 +470,11 @@ export function MealPlanView({
               isEstimated={targetsAreExample}
               onPersonalize={onOpenPersonalPlan}
             />
+          )}
+          {personalPlans.second && !outOfScope && planningTarget && (
+            <p className="px-1 text-xs text-muted-foreground">
+              Plan: {planNames[activePlan - 1]}
+            </p>
           )}
           {uncountedToday.length > 0 && (
             <p className="text-xs text-muted-foreground">

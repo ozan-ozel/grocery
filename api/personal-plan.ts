@@ -11,6 +11,13 @@
 //   PATCH  /api/saved-meals?id=<id>    -> SavedMealRow     (replace name/items/steps)
 //   DELETE /api/saved-meals?id=<id>    -> { ok: true }
 //
+// Up to two named plans per user: the top-level columns are plan 1, `second_plan`
+// (jsonb, null = none) holds plan 2's body and `active_plan` (1 | 2) says which
+// one drives the meal plan. Food and allergen exclusions stay top-level and are
+// shared by both plans. PUT writes `second_plan` / `active_plan` only when the
+// body carries them (both together), so an old client that omits them leaves
+// both columns untouched.
+//
 // One profile per logged-in user, scoped entirely by the session's userId
 // (never a client-supplied id) — no separate access check needed beyond
 // requireUser. Every request authenticates to PostgREST as the caller's own
@@ -51,6 +58,17 @@ export type AllergenClassExclusionRow = {
   createdAt: string;
 };
 
+export type SecondPlanRow = {
+  name: string;
+  equation_sex: string;
+  age_years: number;
+  height_cm: number;
+  weight_kg: number;
+  activity: string;
+  goal: string;
+  waist_cm: number | null;
+};
+
 export type PersonalPlanRow = {
   user_id: string;
   name: string;
@@ -64,7 +82,11 @@ export type PersonalPlanRow = {
   excluded_food_ids: string[] | null;
   food_exclusions: FoodExclusionRow[] | null;
   allergen_class_exclusions: AllergenClassExclusionRow[] | null;
+  second_plan: SecondPlanRow | null;
+  active_plan: 1 | 2;
 };
+
+const PLAN_NAME_MAX = 40;
 
 const JSON_HEADERS = {
   "content-type": "application/json",
@@ -72,7 +94,7 @@ const JSON_HEADERS = {
 };
 
 const SELECT_COLS =
-  "user_id,name,equation_sex,age_years,height_cm,weight_kg,activity,goal,waist_cm,excluded_food_ids,food_exclusions,allergen_class_exclusions";
+  "user_id,name,equation_sex,age_years,height_cm,weight_kg,activity,goal,waist_cm,excluded_food_ids,food_exclusions,allergen_class_exclusions,second_plan,active_plan";
 
 const VALID_SEX = ["female", "male"];
 const VALID_ACTIVITY = ["sedentary", "light", "moderate", "high", "very_high"];
@@ -144,6 +166,37 @@ function parseAllergenClassExclusions(value: unknown): AllergenClassExclusionRow
   return [...parsed.values()];
 }
 
+// Validates plan 2's body with the same rules as the top-level fields. Unknown
+// keys are dropped. A name longer than the limit is cut, not rejected.
+function parseSecondPlan(value: unknown): SecondPlanRow | null | "invalid" {
+  if (value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return "invalid";
+  const p = value as Record<string, unknown>;
+  const name = typeof p.name === "string" ? p.name.trim().slice(0, PLAN_NAME_MAX) : "";
+  if (!name) return "invalid";
+  if (typeof p.equation_sex !== "string" || !VALID_SEX.includes(p.equation_sex)) return "invalid";
+  if (typeof p.activity !== "string" || !VALID_ACTIVITY.includes(p.activity)) return "invalid";
+  if (typeof p.goal !== "string" || !VALID_GOAL.includes(p.goal)) return "invalid";
+  const n = (v: unknown): number | null =>
+    typeof v === "number" && Number.isFinite(v) ? v : null;
+  const age = n(p.age_years);
+  const height = n(p.height_cm);
+  const weight = n(p.weight_kg);
+  if (age === null || height === null || weight === null) return "invalid";
+  const waist = p.waist_cm === undefined || p.waist_cm === null ? null : n(p.waist_cm);
+  if (p.waist_cm !== undefined && p.waist_cm !== null && waist === null) return "invalid";
+  return {
+    name,
+    equation_sex: p.equation_sex,
+    age_years: age,
+    height_cm: height,
+    weight_kg: weight,
+    activity: p.activity,
+    goal: p.goal,
+    waist_cm: waist,
+  };
+}
+
 function restBase(url: string): string {
   return `${url.replace(/\/$/, "")}/rest/v1`;
 }
@@ -206,6 +259,8 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     excluded_food_ids?: unknown;
     food_exclusions?: unknown;
     allergen_class_exclusions?: unknown;
+    second_plan?: unknown;
+    active_plan?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -213,7 +268,7 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     return json({ error: "invalid json" }, 400);
   }
 
-  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const name = typeof body.name === "string" ? body.name.trim().slice(0, PLAN_NAME_MAX) : "";
   if (!name) return json({ error: "expected name: string (non-empty)" }, 400);
   if (typeof body.equation_sex !== "string" || !VALID_SEX.includes(body.equation_sex)) {
     return json({ error: "expected equation_sex: 'female' | 'male'" }, 400);
@@ -257,6 +312,27 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     );
   }
 
+  // second_plan and active_plan travel together. Absent (old client) = neither
+  // goes into the payload, so the merge-duplicates upsert leaves both columns as
+  // they are.
+  const hasSecond = "second_plan" in body && body.second_plan !== undefined;
+  const hasActive = "active_plan" in body && body.active_plan !== undefined;
+  if (hasSecond !== hasActive) {
+    return json({ error: "second_plan and active_plan must be sent together" }, 400);
+  }
+  let structure: { second_plan: SecondPlanRow | null; active_plan: 1 | 2 } | null = null;
+  if (hasSecond && hasActive) {
+    const secondPlan = parseSecondPlan(body.second_plan);
+    if (secondPlan === "invalid") return json({ error: "invalid second_plan" }, 400);
+    if (body.active_plan !== 1 && body.active_plan !== 2) {
+      return json({ error: "expected active_plan: 1 | 2" }, 400);
+    }
+    if (body.active_plan === 2 && secondPlan === null) {
+      return json({ error: "active_plan 2 needs a second_plan" }, 400);
+    }
+    structure = { second_plan: secondPlan, active_plan: body.active_plan };
+  }
+
   const headers = {
     ...userRestHeaders(user),
     "content-type": "application/json",
@@ -264,6 +340,7 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
   };
 
   const payload = {
+    ...(structure ?? {}),
     user_id: user.userId,
     name,
     equation_sex: body.equation_sex,

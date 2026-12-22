@@ -327,6 +327,8 @@ maintenance upload modal is the other way in — see architecture § Nutrition.
 `is_active` and `canonical_name`, which do not exist on a pre-29 table. Migration 29 itself already writes the
 reviewed 2026-10-29 catalog and its equivalence/allergen updates, which a seed upload cannot do — so after 29 a
 seed is only needed for later edits to `data/nutrition.json`.
+**Apply `supabase/30-personal-plan-second-plan.sql` before deploying the two-plans code:** `GET /api/personal-plan`
+selects `second_plan` and `active_plan` and fails on a pre-30 table. The migration is additive and idempotent.
 
 **Refreshing `data/nutrition.json` from USDA** (optional, rarer still):
 

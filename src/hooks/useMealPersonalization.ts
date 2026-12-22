@@ -1,15 +1,29 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   calculateTargets,
   type PersonalGoal,
+  type PersonalPlans,
   type PersonalProfile,
+  type PlanBody,
+  type PlanSlot,
   type EquationSex,
   type ActivityLevel,
 } from "@/lib/mealPersonalization";
 import { migrateLegacyExclusions } from "@/lib/foodExclusions";
 import { fetchPersonalPlan, savePersonalPlan } from "@/lib/personalPlan";
+import {
+  activeProfile,
+  addSecondPlan as addSecondPlanTo,
+  applyProfile,
+  normalizePlans,
+  planName,
+  plansFromProfile,
+  removeSecondPlan as removeSecondPlanFrom,
+  switchPlan as switchPlanTo,
+} from "@/lib/personalPlans";
 
 const STORAGE_PREFIX = "grocery.personalPlan.v1";
+const STORAGE_PREFIX_V2 = "grocery.personalPlan.v2";
 
 export const DEFAULT_PROFILE: PersonalProfile = {
   name: "Benim profilim",
@@ -27,10 +41,18 @@ export const DEFAULT_PROFILE: PersonalProfile = {
   allergenExclusions: [],
 };
 
+// The untouched fallback. Identity (not deep equality) separates it from every
+// real plan set — device cache, server copy or an edit are all fresh objects.
+const DEFAULT_PLANS: PersonalPlans = plansFromProfile(DEFAULT_PROFILE);
+
 // Not synced yet (session not ready) falls back to a bare device-local key,
 // same as before this landed.
 function storageKey(userId: string | null): string {
   return userId ? `${STORAGE_PREFIX}:${userId}` : STORAGE_PREFIX;
+}
+
+function storageKeyV2(userId: string): string {
+  return `${STORAGE_PREFIX_V2}:${userId}`;
 }
 
 // A cache written before Phase 9 §20 Milestone 1 carries the old bare
@@ -54,14 +76,43 @@ function migrateCachedProfile(cached: LegacyCachedProfile): PersonalProfile {
   };
 }
 
-function loadProfile(userId: string | null): PersonalProfile {
+function bodyWithDefaults(body: Partial<PlanBody> | null | undefined): PlanBody {
+  const { name, equationSex, ageYears, heightCm, weightKg, activity, goal } =
+    DEFAULT_PROFILE;
+  return {
+    name,
+    equationSex,
+    ageYears,
+    heightCm,
+    weightKg,
+    activity,
+    goal,
+    ...body,
+  };
+}
+
+function loadPlans(userId: string | null): PersonalPlans {
   try {
+    if (userId) {
+      const raw2 = localStorage.getItem(storageKeyV2(userId));
+      if (raw2) {
+        const c = JSON.parse(raw2) as Partial<PersonalPlans>;
+        const second = c.second ? bodyWithDefaults(c.second) : null;
+        return {
+          primary: bodyWithDefaults(c.primary),
+          second,
+          active: second && c.active === 2 ? 2 : 1,
+          foodExclusions: c.foodExclusions ?? [],
+          allergenExclusions: c.allergenExclusions ?? [],
+        };
+      }
+    }
     const raw = localStorage.getItem(storageKey(userId));
     return raw
-      ? migrateCachedProfile(JSON.parse(raw) as LegacyCachedProfile)
-      : DEFAULT_PROFILE;
+      ? plansFromProfile(migrateCachedProfile(JSON.parse(raw) as LegacyCachedProfile))
+      : DEFAULT_PLANS;
   } catch {
-    return DEFAULT_PROFILE;
+    return DEFAULT_PLANS;
   }
 }
 
@@ -71,15 +122,29 @@ function loadProfile(userId: string | null): PersonalProfile {
 // Plan's setup prompt) can't infer it from `targets` alone.
 function hasSavedProfileLocally(userId: string | null): boolean {
   try {
-    return localStorage.getItem(storageKey(userId)) !== null;
+    return (
+      localStorage.getItem(storageKey(userId)) !== null ||
+      (userId !== null && localStorage.getItem(storageKeyV2(userId)) !== null)
+    );
   } catch {
     return false;
   }
 }
 
-function saveProfileCache(userId: string | null, profile: PersonalProfile) {
+function savePlansCache(userId: string | null, plans: PersonalPlans) {
   try {
-    localStorage.setItem(storageKey(userId), JSON.stringify(profile));
+    if (userId) {
+      localStorage.setItem(storageKeyV2(userId), JSON.stringify(plans));
+    }
+    // v1 keeps what the server's top-level columns mean: the PRIMARY body plus
+    // the shared exclusions, so an older bundle never pushes plan 2's body
+    // over plan 1.
+    const v1: PersonalProfile = {
+      ...plans.primary,
+      foodExclusions: plans.foodExclusions,
+      allergenExclusions: plans.allergenExclusions,
+    };
+    localStorage.setItem(storageKey(userId), JSON.stringify(v1));
   } catch {
     // Best effort: the calculation remains available for this session.
   }
@@ -87,100 +152,189 @@ function saveProfileCache(userId: string | null, profile: PersonalProfile) {
 
 const SAVE_DEBOUNCE_MS = 600;
 
-// One profile per logged-in user (supabase/08-personal-plan.sql /
-// 09-personal-plan-user-scoped.sql) — a personal profile is inherently
-// per-person, not per-household, since a household can have multiple
-// invited members (see docs/architecture.md#personal-meal-planning). The
-// local cache paints instantly on load, then a background fetch merges in
-// the server copy (server wins, same pattern as useItemCategories); without
-// a signed-in user yet this stays device-local only.
-export function useMealPersonalization(userId: string | null) {
-  const [profile, setProfile] = useState<PersonalProfile>(() =>
-    loadProfile(userId),
-  );
-  const [hasSavedProfile, setHasSavedProfile] = useState<boolean>(() =>
-    hasSavedProfileLocally(userId),
-  );
+// ---------------------------------------------------------------------------
+// One shared store per user. PersonalPlanView, MealPlanView, useRemainingToday
+// and App's onboarding each mount their own useMealPersonalization; keeping the
+// state here (not in the component) means a switch in Kişisel Plan reaches all
+// of them at once and there is exactly one debounce timer per user.
+// ---------------------------------------------------------------------------
+
+type Entry = {
+  plans: PersonalPlans;
+  hasSaved: boolean;
   // Whether the server has been asked about a profile yet. Starts false
   // whenever there's a userId to check (there's nothing to wait on
   // otherwise), and flips true once fetchPersonalPlan() settles — success or
-  // its already-existing null-on-failure path both count as "checked".
-  // Callers that must not treat "no local cache yet" as "confirmed no
-  // profile" (the onboarding wizard's render gate) key off this instead of
-  // hasSavedProfile, since a returning user on a fresh device or hitting a
-  // network blip would otherwise look identical to a genuine first run.
-  const [remoteChecked, setRemoteChecked] = useState<boolean>(() => !userId);
+  // failure both count as "checked". Callers that must not treat "no local
+  // cache yet" as "confirmed no profile" (the onboarding wizard's render gate)
+  // key off this instead of hasSaved.
+  remoteChecked: boolean;
+  // The server's copy (or its confirmed absence) was loaded this session.
+  remoteLoaded: boolean;
+  // The user added/removed/switched a plan this session.
+  structureTouched: boolean;
   // A failed persist must not be silently console-only (Phase 9 §20.11
-  // invariant 9) — a safety-relevant exclusion could otherwise end up
-  // device-local only with no visible sign of it. Cleared on the next
-  // successful save or on any further edit (an edit implies the user is
-  // about to retry anyway via the debounce below).
-  const [saveError, setSaveError] = useState(false);
-  const saveTimer = useRef<number | undefined>(undefined);
+  // invariant 9). Cleared on the next successful save or any further edit.
+  saveError: boolean;
+};
+
+const entries = new Map<string | null, Entry>();
+const listeners = new Set<() => void>();
+const saveTimers = new Map<string | null, number>();
+const fetchState = new Map<string, "pending" | "done">();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getEntry(userId: string | null): Entry {
+  let entry = entries.get(userId);
+  if (!entry) {
+    entry = {
+      plans: loadPlans(userId),
+      hasSaved: hasSavedProfileLocally(userId),
+      remoteChecked: !userId,
+      remoteLoaded: false,
+      structureTouched: false,
+      saveError: false,
+    };
+    entries.set(userId, entry);
+  }
+  return entry;
+}
+
+// Every change replaces the entry immutably (getSnapshot must return a stable
+// object between changes, or the hook loops).
+function setEntry(userId: string | null, patch: Partial<Entry>) {
+  entries.set(userId, { ...getEntry(userId), ...patch });
+  for (const listener of [...listeners]) listener();
+}
+
+function persist(userId: string | null) {
+  const entry = getEntry(userId);
+  // Never write or save the untouched default (see DEFAULT_PLANS).
+  if (entry.plans === DEFAULT_PLANS) return false;
+  savePlansCache(userId, entry.plans);
+  return true;
+}
+
+function runSave(userId: string) {
+  const entry = getEntry(userId);
+  if (entry.plans === DEFAULT_PLANS) return;
+  const includeStructure = entry.remoteLoaded || entry.structureTouched;
+  savePersonalPlan(normalizePlans(entry.plans), includeStructure).then(ok => {
+    if (ok) {
+      setEntry(userId, { hasSaved: true, saveError: false });
+    } else {
+      console.warn("[personalPlan] profile saved locally but failed to persist");
+      setEntry(userId, { saveError: true });
+    }
+  });
+}
+
+function scheduleSave(userId: string | null) {
+  if (!userId) return;
+  window.clearTimeout(saveTimers.get(userId));
+  saveTimers.set(
+    userId,
+    window.setTimeout(() => {
+      saveTimers.delete(userId);
+      runSave(userId);
+    }, SAVE_DEBOUNCE_MS),
+  );
+}
+
+// The only way plans change from the user's side. Reads the CURRENT entry at
+// call time (onboarding calls update() six times in a row).
+function mutate(
+  userId: string | null,
+  fn: (current: PersonalPlans) => PersonalPlans,
+  structure = false,
+) {
+  const entry = getEntry(userId);
+  const next = fn(entry.plans);
+  if (next === entry.plans) return;
+  entries.set(userId, {
+    ...entry,
+    plans: next,
+    hasSaved: true,
+    saveError: false,
+    structureTouched: entry.structureTouched || structure,
+  });
+  persist(userId);
+  for (const listener of [...listeners]) listener();
+  scheduleSave(userId);
+}
+
+// Once per user per page session (a failed fetch may be retried by the next
+// mount). Applying the server copy never schedules a save.
+function startRemoteFetch(userId: string) {
+  if (fetchState.has(userId)) return;
+  fetchState.set(userId, "pending");
+  fetchPersonalPlan(userId).then(server => {
+    if (server === undefined) {
+      fetchState.delete(userId);
+      setEntry(userId, { remoteChecked: true });
+      return;
+    }
+    fetchState.set(userId, "done");
+    if (server === null) {
+      setEntry(userId, { remoteChecked: true, remoteLoaded: true });
+      return;
+    }
+    setEntry(userId, {
+      plans: server,
+      hasSaved: true,
+      remoteChecked: true,
+      remoteLoaded: true,
+    });
+    persist(userId);
+  });
+}
+
+// Keeps `profile` stable between renders (MealPlanView uses it in effect
+// dependencies); the untouched default keeps DEFAULT_PROFILE's identity.
+const profileMemo = new WeakMap<PersonalPlans, PersonalProfile>([
+  [DEFAULT_PLANS, DEFAULT_PROFILE],
+]);
+
+function profileOf(plans: PersonalPlans): PersonalProfile {
+  let profile = profileMemo.get(plans);
+  if (!profile) {
+    profile = activeProfile(plans);
+    profileMemo.set(plans, profile);
+  }
+  return profile;
+}
+
+// Up to two named plans per logged-in user (supabase/08-personal-plan.sql /
+// 09-personal-plan-user-scoped.sql / 30-personal-plan-second-plan.sql) — a
+// personal profile is inherently per-person, not per-household, since a
+// household can have multiple invited members (see
+// docs/architecture.md#personal-meal-planning). `profile` is the ACTIVE plan's
+// fields plus the exclusions both plans share. The local cache paints
+// instantly on load, then a background fetch merges in the server copy (server
+// wins); without a signed-in user yet this stays device-local, one plan only.
+export function useMealPersonalization(userId: string | null) {
+  const entry = useSyncExternalStore(subscribe, () => getEntry(userId));
 
   useEffect(() => {
-    setProfile(loadProfile(userId));
-    setHasSavedProfile(hasSavedProfileLocally(userId));
-    setRemoteChecked(!userId);
-    if (!userId) return;
-
-    let cancelled = false;
-    fetchPersonalPlan(userId).then(server => {
-      if (cancelled) return;
-      setRemoteChecked(true);
-      if (!server) return;
-      setProfile(server);
-      setHasSavedProfile(true);
-      saveProfileCache(userId, server);
-    });
-    return () => {
-      cancelled = true;
-    };
+    if (userId) startRemoteFetch(userId);
   }, [userId]);
 
-  useEffect(() => {
-    // The untouched DEFAULT_PROFILE fallback is not something the user ever
-    // filled in, so it must not be written anywhere: persisting it would
-    // fabricate a "saved" profile on the very first render and permanently
-    // hide the Kişisel Plan setup prompt the Meal Plan owes a new user. Every real
-    // profile — device cache, server copy, or an edit via update() — is a
-    // fresh object, so identity is what separates the two.
-    if (profile === DEFAULT_PROFILE) return;
-    saveProfileCache(userId, profile);
-    setHasSavedProfile(true);
-    setSaveError(false);
-    if (!userId) return;
-    window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      savePersonalPlan(profile).then(ok => {
-        if (ok) {
-          setHasSavedProfile(true);
-          setSaveError(false);
-        } else {
-          console.warn(
-            "[personalPlan] profile saved locally but failed to persist",
-          );
-          setSaveError(true);
-        }
-      });
-    }, SAVE_DEBOUNCE_MS);
-    return () => window.clearTimeout(saveTimer.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile, userId]);
+  const { plans } = entry;
+  const profile = profileOf(plans);
 
-  // Re-runs the same debounced save the effect above would fire on the next
-  // edit — exposed so a "tekrar dene" button can retry immediately instead
-  // of waiting for the user to touch an unrelated field first.
+  // Re-runs the same save the debounce would fire — exposed so a "tekrar dene"
+  // button can retry immediately instead of waiting for the next edit.
   function retrySave() {
-    if (!userId || profile === DEFAULT_PROFILE) return;
-    savePersonalPlan(profile).then(ok => {
-      if (ok) {
-        setHasSavedProfile(true);
-        setSaveError(false);
-      } else {
-        setSaveError(true);
-      }
-    });
+    if (!userId) return;
+    window.clearTimeout(saveTimers.get(userId));
+    saveTimers.delete(userId);
+    runSave(userId);
   }
 
   function update<K extends keyof PersonalProfile>(
@@ -189,27 +343,62 @@ export function useMealPersonalization(userId: string | null) {
       | PersonalProfile[K]
       | ((current: PersonalProfile[K]) => PersonalProfile[K]),
   ) {
-    setProfile(current => ({
-      ...current,
-      [key]:
+    mutate(userId, current => {
+      const currentProfile = profileOf(current);
+      const next =
         typeof value === "function"
           ? (value as (current: PersonalProfile[K]) => PersonalProfile[K])(
-              current[key],
+              currentProfile[key],
             )
-          : value,
-    }));
+          : value;
+      return applyProfile(current, { ...currentProfile, [key]: next });
+    });
+  }
+
+  function switchPlan(slot: PlanSlot) {
+    mutate(userId, current => switchPlanTo(current, slot), true);
+  }
+
+  function addSecondPlan() {
+    // Signed out: one plan only, no server.
+    if (!userId) return;
+    mutate(userId, current => addSecondPlanTo(current, "Plan 2"), true);
+  }
+
+  function removeSecondPlan() {
+    mutate(userId, current => removeSecondPlanFrom(current), true);
+  }
+
+  function renamePlan(slot: PlanSlot, name: string) {
+    mutate(userId, current => {
+      if (slot === 2) {
+        if (!current.second) return current;
+        return { ...current, second: { ...current.second, name } };
+      }
+      return { ...current, primary: { ...current.primary, name } };
+    });
   }
 
   return {
     profile,
-    hasSavedProfile,
-    remoteChecked,
-    saveError,
+    hasSavedProfile: entry.hasSaved,
+    remoteChecked: entry.remoteChecked,
+    saveError: entry.saveError,
     retrySave,
     targets: calculateTargets(profile),
     update,
     setEquationSex: (value: EquationSex) => update("equationSex", value),
     setActivity: (value: ActivityLevel) => update("activity", value),
     setGoal: (value: PersonalGoal) => update("goal", value),
+    plans,
+    activePlan: plans.second ? plans.active : (1 as PlanSlot),
+    planNames: [planName(plans, 1), plans.second ? planName(plans, 2) : null] as [
+      string,
+      string | null,
+    ],
+    switchPlan,
+    addSecondPlan,
+    removeSecondPlan,
+    renamePlan,
   };
 }

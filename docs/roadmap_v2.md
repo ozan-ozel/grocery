@@ -1,5 +1,7 @@
 ## GOAL
 
+	Status note (2026-12-22): a second, switchable named plan per account (2026-12-22, shipped 2026-12-22, migration 30 applied; see docs/superpowers/plans/2026-12-22-two-personal-plans.md); see docs/mvp-scope/goal-mvp-roadmap.md.
+
 	Determine the user’s primary goal category (maintenance, weight loss, weight gain, muscle/lean-mass ... ?
 	
 	Determine whether a vague or purely qualitative goal statement (“get healthier,” “feel better”) can be… ?
