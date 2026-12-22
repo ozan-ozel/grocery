@@ -7,6 +7,7 @@ import type { NutritionMap } from "@/lib/nutrition";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 // Custom amounts are a multiplier too (the batch planner's "Kat sayısı"), kept
 // to a sane range so a typo can't log a 50 kg dinner.
@@ -77,7 +78,7 @@ export function MealRow({
     : (scaledMealTotals(meal, 1, catalog) ?? meal.totals);
   const shownItems = scaleMealItems(meal.items, bodyFactor);
 
-  const customFactor = Number(customText);
+  const customFactor = parseDecimal(customText);
   const customValid =
     Number.isFinite(customFactor) && customFactor >= CUSTOM_MIN && customFactor <= CUSTOM_MAX;
   const customItems = editing && customValid ? scaleMealItems(meal.items, customFactor) : null;
@@ -162,14 +163,14 @@ export function MealRow({
             </label>
             <Input
               id={`${domId}-custom`}
-              type="number"
+              type="text"
               inputMode="decimal"
               min={CUSTOM_MIN}
               max={CUSTOM_MAX}
               step="0.25"
               value={customText}
               autoFocus
-              onInput={(event: Event) => setCustomText((event.target as HTMLInputElement).value)}
+              onInput={(event: Event) => setCustomText(sanitizeDecimal((event.target as HTMLInputElement).value))}
               className="ledger h-9 w-20 px-2 text-right"
             />
             <Button

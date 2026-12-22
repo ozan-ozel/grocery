@@ -3,6 +3,7 @@ import { Pencil, ShoppingCart, X } from "lucide-react";
 import type { MealItem } from "@/lib/localMealPlan";
 import type { Nutrition } from "@/lib/nutrition";
 import { scaleNutrition } from "@/lib/mealNutrition";
+import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 type Props = {
   item: MealItem;
@@ -41,7 +42,7 @@ export function MealItemCard({
   const macroString = `P: ${Math.round(scaled.proteinG)}g K: ${Math.round(scaled.carbsG)}g Y: ${Math.round(scaled.fatG)}g ${Math.round(scaled.kcal)} kcal`;
 
   function commitEdit() {
-    const nextValue = Number(draftQuantity);
+    const nextValue = parseDecimal(draftQuantity);
     if (!Number.isFinite(nextValue) || nextValue <= 0) {
       setDraftQuantity(String(item.quantityG));
       setIsEditing(false);
@@ -64,13 +65,13 @@ export function MealItemCard({
               <div className="mt-1 flex items-center gap-2">
                 <input
                   ref={quantityInputRef}
-                  type="number"
+                  type="text"
                   inputMode="decimal"
                   min="1"
                   step="1"
                   value={draftQuantity}
                   onChange={event =>
-                    setDraftQuantity((event.target as HTMLInputElement).value)
+                    setDraftQuantity(sanitizeDecimal((event.target as HTMLInputElement).value))
                   }
                   onKeyDown={event => {
                     if (event.key === "Enter") {

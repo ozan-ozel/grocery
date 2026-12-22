@@ -14,6 +14,7 @@ import {
   isValidComposition,
   type BatchCompositionItem,
 } from "@/lib/preparationBatch";
+import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 export type BatchCreateData = {
   preparedDate: string;
@@ -60,7 +61,7 @@ export function BatchCreateForm({
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const multiplier = Number(multiplierText);
+  const multiplier = parseDecimal(multiplierText);
   const multiplierValid =
     Number.isFinite(multiplier) && multiplier >= MULTIPLIER_MIN && multiplier <= MULTIPLIER_MAX;
 
@@ -135,14 +136,14 @@ export function BatchCreateForm({
           <label className="text-xs text-muted-foreground">
             Kaç porsiyon
             <Input
-              type="number"
+              type="text"
               inputMode="decimal"
               min={MULTIPLIER_MIN}
               max={MULTIPLIER_MAX}
               step="0.5"
               value={multiplierText}
               onInput={(event: Event) =>
-                setMultiplierText((event.target as HTMLInputElement).value)
+                setMultiplierText(sanitizeDecimal((event.target as HTMLInputElement).value))
               }
               className="mt-1 ledger text-right tabular-nums"
             />
