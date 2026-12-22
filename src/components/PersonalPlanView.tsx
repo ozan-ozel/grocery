@@ -39,6 +39,14 @@ import { useDetailsTransition } from "@/hooks/useDetailsTransition";
 import { useRevealAboveKeyboard } from "@/hooks/useVisualViewport";
 import { cn } from "@/lib/utils";
 import { PLAN_NAME_MAX } from "@/lib/personalPlans";
+import { Button } from "@/components/ui/button";
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
+import { setLeaveGuard } from "@/lib/leaveGuard";
+import {
+  calculateTargets,
+  type PersonalProfile,
+  type PlanBody,
+} from "@/lib/mealPersonalization";
 
 // A user only ever picks one of these four — "unclassified" is a migration
 // artifact (Phase 9 §20 Milestone 1), never a choice offered here.
@@ -210,23 +218,44 @@ const REFERRER_EXACT_BADGES: Record<string, Set<string>> = {
 
 type Props = { userId: string | null };
 
+// Kişisel Plan's profile fields are locked until "Düzenle"; edits then sit in
+// a draft until "Kaydet". Locked fields read as values, not as inputs.
+const LOCKED_FIELD_CLASS =
+  "disabled:cursor-default disabled:border-transparent disabled:bg-muted/60 disabled:opacity-100";
+
+type ProfileDraft = { body: PlanBody; scope: boolean };
+
+function bodyFrom(profile: PersonalProfile): PlanBody {
+  const { foodExclusions: _f, allergenExclusions: _a, ...body } = profile;
+  return body;
+}
+
+function draftDiffers(
+  draft: ProfileDraft,
+  profile: PersonalProfile,
+  scope: boolean,
+): boolean {
+  if (draft.scope !== scope) return true;
+  const saved = bodyFrom(profile);
+  return (Object.keys(draft.body) as (keyof PlanBody)[]).some(
+    key => draft.body[key] !== saved[key],
+  );
+}
+
 export function PersonalPlanView({ userId }: Props) {
   const {
     profile,
     targets,
     update,
-    setActivity,
-    setEquationSex,
-    setGoal,
     saveError,
     retrySave,
     plans,
     activePlan,
     planNames,
+    savePlanBody,
     switchPlan,
     addSecondPlan,
     removeSecondPlan,
-    renamePlan,
   } = useMealPersonalization(userId);
   // "Bu planı sil" asks for a second tap; the armed state resets after 3 s.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -236,6 +265,60 @@ export function PersonalPlanView({ userId }: Props) {
     return () => window.clearTimeout(timer);
   }, [confirmingDelete]);
   const { outOfScope, setOutOfScope } = useScopeAttestation(userId);
+
+  // Edit mode: null = locked. While editing, the form and the target summary
+  // show the draft; nothing is saved until "Kaydet".
+  const [draft, setDraft] = useState<ProfileDraft | null>(null);
+  const editing = draft !== null;
+  const shown: PersonalProfile = draft ? { ...profile, ...draft.body } : profile;
+  const shownScope = draft ? draft.scope : outOfScope;
+  const shownTargets = draft ? calculateTargets(shown) : targets;
+  const dirty = draft !== null && draftDiffers(draft, profile, outOfScope);
+  // The move (another section, the other plan) waiting on the
+  // "Kaydedilmemiş değişiklikler var" answer.
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+
+  function startEdit() {
+    setConfirmingDelete(false);
+    setDraft({ body: bodyFrom(profile), scope: outOfScope });
+  }
+
+  function setDraftField<K extends keyof PlanBody>(key: K, value: PlanBody[K]) {
+    setDraft(current =>
+      current ? { ...current, body: { ...current.body, [key]: value } } : current,
+    );
+  }
+
+  function saveDraft() {
+    if (draft) {
+      savePlanBody(draft.body);
+      if (draft.scope !== outOfScope) setOutOfScope(draft.scope);
+    }
+    setDraft(null);
+  }
+
+  // Runs `proceed` now, or after the unsaved-changes answer when there is
+  // something to lose.
+  function leaveEdit(proceed: () => void) {
+    if (dirty) {
+      setPendingLeave(() => proceed);
+      return;
+    }
+    setDraft(null);
+    proceed();
+  }
+
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  useEffect(() => {
+    if (!editing) return;
+    setLeaveGuard(proceed => {
+      if (!dirtyRef.current) return false;
+      setPendingLeave(() => proceed);
+      return true;
+    });
+    return () => setLeaveGuard(null);
+  }, [editing]);
   const [showSources, setShowSources] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const howDetails = useDetailsTransition<HTMLElement>();
@@ -478,6 +561,23 @@ export function PersonalPlanView({ userId }: Props) {
     // wraps to two lines) against a 80px spacer, which left the last card only
     // ~4px clear of it — this adds the breathing room (~28px total).
     <div className="space-y-5 pb-6">
+      {pendingLeave && (
+        <UnsavedChangesDialog
+          onSave={() => {
+            const proceed = pendingLeave;
+            setPendingLeave(null);
+            saveDraft();
+            proceed();
+          }}
+          onDiscard={() => {
+            const proceed = pendingLeave;
+            setPendingLeave(null);
+            setDraft(null);
+            proceed();
+          }}
+          onCancel={() => setPendingLeave(null)}
+        />
+      )}
       <div>
         <p className="text-xs uppercase tracking-widest text-muted-foreground">
           Kişisel Plan
@@ -521,6 +621,20 @@ export function PersonalPlanView({ userId }: Props) {
               onJump={jumpToSource}
             />
           )}
+          {editing ? (
+            <span className="ml-auto text-xs font-normal text-muted-foreground">
+              Düzenleniyor
+            </span>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ml-auto h-8"
+              onClick={startEdit}>
+              Düzenle
+            </Button>
+          )}
         </h2>
         <div className="mt-3 space-y-2">
           {plans.second ? (
@@ -530,7 +644,9 @@ export function PersonalPlanView({ userId }: Props) {
                 value={String(activePlan)}
                 onChange={(v: string) => {
                   setConfirmingDelete(false);
-                  switchPlan(v === "2" ? 2 : 1);
+                  const slot = v === "2" ? 2 : 1;
+                  if (editing) leaveEdit(() => switchPlan(slot));
+                  else switchPlan(slot);
                 }}
                 items={[
                   { value: "1", label: planNames[0] },
@@ -541,7 +657,8 @@ export function PersonalPlanView({ userId }: Props) {
                 <div>
                   <button
                     type="button"
-                    className="text-xs text-destructive underline"
+                    disabled={editing}
+                    className="text-xs text-destructive underline disabled:opacity-50"
                     onClick={() => {
                       if (confirmingDelete) {
                         setConfirmingDelete(false);
@@ -564,7 +681,8 @@ export function PersonalPlanView({ userId }: Props) {
             <>
               <button
                 type="button"
-                className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                disabled={editing}
+                className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
                 onClick={addSecondPlan}>
                 İkinci plan ekle
               </button>
@@ -577,37 +695,47 @@ export function PersonalPlanView({ userId }: Props) {
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Field label="Plan adı">
             <Input
-              className="h-9 text-sm"
+              className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
               maxLength={PLAN_NAME_MAX}
-              value={profile.name}
+              disabled={!editing}
+              value={shown.name}
               onInput={(event: Event) =>
-                renamePlan(activePlan, (event.target as HTMLInputElement).value)
+                setDraftField("name", (event.target as HTMLInputElement).value)
               }
             />
           </Field>
           <Field label="Yaş (yıl)">
             <NumberInput
-              className="h-9 text-sm"
-              value={profile.ageYears}
-              onChange={value => update("ageYears", value)}
+              className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
+              disabled={!editing}
+              value={shown.ageYears}
+              onChange={value => setDraftField("ageYears", value)}
             />
           </Field>
           <Field label="Boy (cm)">
             <NumberInput
-              className="h-9 text-sm"
-              value={profile.heightCm}
-              onChange={value => update("heightCm", value)}
+              className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
+              disabled={!editing}
+              value={shown.heightCm}
+              onChange={value => setDraftField("heightCm", value)}
             />
           </Field>
           <Field label="Kilo (kg)">
             <NumberInput
-              className="h-9 text-sm"
-              value={profile.weightKg}
-              onChange={value => update("weightKg", value)}
+              className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
+              disabled={!editing}
+              value={shown.weightKg}
+              onChange={value => setDraftField("weightKg", value)}
             />
           </Field>
         </div>
-        <ScopeCheck checked={outOfScope} onChange={setOutOfScope} />
+        <ScopeCheck
+          checked={shownScope}
+          disabled={!editing}
+          onChange={value =>
+            setDraft(current => (current ? { ...current, scope: value } : current))
+          }
+        />
         <div className="mt-3 rounded-lg border border-border">
           <button
             type="button"
@@ -642,9 +770,12 @@ export function PersonalPlanView({ userId }: Props) {
                   label="Denklem seçimi"
                   labelClassName="font-semibold italic text-foreground">
                   <Select
-                    value={profile.equationSex}
+                    className={LOCKED_FIELD_CLASS}
+                    disabled={!editing}
+                    value={shown.equationSex}
                     onChange={event =>
-                      setEquationSex(
+                      setDraftField(
+                        "equationSex",
                         (event.target as HTMLSelectElement).value as
                           | "female"
                           | "male",
@@ -656,9 +787,10 @@ export function PersonalPlanView({ userId }: Props) {
                 </Field>
                 <Field label="Bel (cm), isteğe bağlı">
                   <NumberInput
-                    className="h-9 text-sm"
-                    value={profile.waistCm ?? ""}
-                    onChange={value => update("waistCm", value || undefined)}
+                    className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
+                    disabled={!editing}
+                    value={shown.waistCm ?? ""}
+                    onChange={value => setDraftField("waistCm", value || undefined)}
                   />
                 </Field>
                 <div
@@ -676,11 +808,14 @@ export function PersonalPlanView({ userId }: Props) {
                     onSourceBadgeClick={() =>
                       jumpToSource("Günlük aktivite seviyesi")
                     }
-                    info={`${ACTIVITY_INFO_INTRO}\n\n${ACTIVITY_DESCRIPTIONS[profile.activity]}`}>
+                    info={`${ACTIVITY_INFO_INTRO}\n\n${ACTIVITY_DESCRIPTIONS[shown.activity]}`}>
                     <Select
-                      value={profile.activity}
+                      className={LOCKED_FIELD_CLASS}
+                      disabled={!editing}
+                      value={shown.activity}
                       onChange={event =>
-                        setActivity(
+                        setDraftField(
+                          "activity",
                           (event.target as HTMLSelectElement)
                             .value as typeof profile.activity,
                         )
@@ -700,9 +835,12 @@ export function PersonalPlanView({ userId }: Props) {
                     jumpToSource("Bazal metabolizma, koruma ve hedef kalorisi")
                   }>
                   <Select
-                    value={profile.goal}
+                    className={LOCKED_FIELD_CLASS}
+                    disabled={!editing}
+                    value={shown.goal}
                     onChange={event =>
-                      setGoal(
+                      setDraftField(
+                        "goal",
                         (event.target as HTMLSelectElement).value as PersonalGoal,
                       )
                     }>
@@ -726,6 +864,20 @@ export function PersonalPlanView({ userId }: Props) {
             </div>
           </div>
         </div>
+        {editing && (
+          <div className="mt-3 flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={() => setDraft(null)}>
+              Vazgeç
+            </Button>
+            <Button type="button" className="flex-1" onClick={saveDraft}>
+              Kaydet
+            </Button>
+          </div>
+        )}
       </section>
 
       <section className="rounded-lg border border-border p-3">
@@ -989,7 +1141,7 @@ export function PersonalPlanView({ userId }: Props) {
         </div>
       </section>
 
-      {outOfScope && (
+      {shownScope && (
         <section className="rounded-lg border border-border p-3 text-sm">
           <h2 className="font-semibold">Günlük hedeflerin</h2>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -998,10 +1150,10 @@ export function PersonalPlanView({ userId }: Props) {
         </section>
       )}
 
-      {targets && !outOfScope && (
+      {shownTargets && !shownScope && (
         <TargetSummary
-          targets={targets}
-          activity={activityLabel(profile.activity)}
+          targets={shownTargets}
+          activity={activityLabel(shown.activity)}
           showSources={showSources}
           highlightedTarget={highlightedTarget}
           onJumpToSource={jumpToSource}
@@ -1016,7 +1168,7 @@ export function PersonalPlanView({ userId }: Props) {
       )}
 
       <div className="space-y-1 px-1 text-xs text-muted-foreground">
-        {targets && !outOfScope && <p>{TARGET_ESTIMATE_NOTE}</p>}
+        {shownTargets && !shownScope && <p>{TARGET_ESTIMATE_NOTE}</p>}
         <p>{RED_FLAG_NOTE}</p>
       </div>
 

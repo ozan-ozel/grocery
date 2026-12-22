@@ -13,6 +13,7 @@ import { BottomNavigation, type NavTab } from "@/components/BottomNavigation";
 import { buildCatalog, readNutritionScopeFromUrl } from "@/lib/store";
 import { createListActions } from "@/lib/listActions";
 import { useUiPrefs, type Tab, type Section } from "@/hooks/useUiPrefs";
+import { guardedLeave } from "@/lib/leaveGuard";
 import { useTenants } from "@/hooks/useTenants";
 import { useListSync } from "@/hooks/useListSync";
 import { useRollover } from "@/hooks/useRollover";
@@ -539,8 +540,13 @@ function AppShell({
   // that looks interactive but does nothing (see Finding 3 of the
   // 2026-09-03 final review).
   function selectSection(next: Section) {
-    if (onboarding.status === "unseen" && !offline) onboarding.skip();
-    setSection(next);
+    const go = () => {
+      if (onboarding.status === "unseen" && !offline) onboarding.skip();
+      setSection(next);
+    };
+    // Re-tapping the current tab is not leaving it.
+    if (next === section) go();
+    else guardedLeave(go);
   }
 
   // `tenants` is deliberately absent from this guard. activeTenantId resolves

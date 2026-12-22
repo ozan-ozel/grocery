@@ -111,10 +111,12 @@ export function NumberInput({
   onChange,
   className,
   id,
+  disabled,
 }: {
   value: number | string;
   onChange: (value: number) => void;
   className?: string;
+  disabled?: boolean;
   // Set by Field so its title is a <label htmlFor> for this input.
   id?: string;
 }) {
@@ -137,6 +139,7 @@ export function NumberInput({
       inputMode="decimal"
       autoComplete="off"
       value={text}
+      disabled={disabled}
       onInput={(event: Event) => {
         const next = sanitizeDecimal((event.target as HTMLInputElement).value);
         setText(next);
@@ -161,11 +164,13 @@ export function Select({
   children,
   className,
   id,
+  disabled,
 }: {
   value: string;
   onChange: (event: Event) => void;
   children: React.ReactNode;
   className?: string;
+  disabled?: boolean;
   // Set by Field so its title is a <label htmlFor> for this select.
   id?: string;
 }) {
@@ -175,6 +180,7 @@ export function Select({
         id={id}
         value={value}
         onChange={onChange}
+        disabled={disabled}
         className={cn(
           "h-9 w-full appearance-none rounded-md border border-input bg-background px-2 pr-7 text-sm",
           className,
@@ -183,7 +189,10 @@ export function Select({
       </select>
       <ChevronDown
         aria-hidden="true"
-        className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+        className={cn(
+          "pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground",
+          disabled && "hidden",
+        )}
       />
     </div>
   );
