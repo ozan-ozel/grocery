@@ -11,6 +11,7 @@ import {
 } from "@/lib/mealPersonalization";
 import { migrateLegacyExclusions } from "@/lib/foodExclusions";
 import { fetchPersonalPlan, savePersonalPlan } from "@/lib/personalPlan";
+import { PERSONAL_PLAN_KEY_V1, PERSONAL_PLAN_KEY_V2 } from "@/lib/bootCache";
 import {
   activeProfile,
   addSecondPlan as addSecondPlanTo,
@@ -22,8 +23,8 @@ import {
   switchPlan as switchPlanTo,
 } from "@/lib/personalPlans";
 
-const STORAGE_PREFIX = "grocery.personalPlan.v1";
-const STORAGE_PREFIX_V2 = "grocery.personalPlan.v2";
+const STORAGE_PREFIX = PERSONAL_PLAN_KEY_V1;
+const STORAGE_PREFIX_V2 = PERSONAL_PLAN_KEY_V2;
 
 export const DEFAULT_PROFILE: PersonalProfile = {
   name: "Benim profilim",

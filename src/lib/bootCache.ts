@@ -28,6 +28,13 @@ const SESSION_KEY = "grocery.session.v1";
 const ACTIVE_TENANT_KEY = "grocery.activeTenant.v1";
 const STATE_KEY_PREFIX = "grocery.state.v1:";
 const SYNC_BASE_KEY_PREFIX = "grocery.syncBase.v1:";
+// Kişisel Plan's per-user cache (useMealPersonalization): weight, height, age,
+// goal, allergies. Not a boot cache, but it is health data tied to one
+// account, so it is cleared with them. The key names live here so the clear
+// below can't drift from the hook that writes them.
+export const PERSONAL_PLAN_KEY_V1 = "grocery.personalPlan.v1";
+export const PERSONAL_PLAN_KEY_V2 = "grocery.personalPlan.v2";
+const PERSONAL_PLAN_PREFIXES = [`${PERSONAL_PLAN_KEY_V1}:`, `${PERSONAL_PLAN_KEY_V2}:`];
 
 export type SessionHint = { email: string | null; userId: string };
 
@@ -137,13 +144,22 @@ export function saveSyncBase(tenantId: string, state: State) {
 // cached state (and sync base) of *all* tenants, not just the active one. Called on sign-out,
 // on account deletion, whenever /api/auth-session confirms there is no session,
 // and whenever it returns a different user than the hint claimed — so a shared
-// browser can't paint the previous account's lists on the next visit.
+// browser can't paint the previous account's lists on the next visit. Every
+// account's cached personal plan goes too; the server copy reloads on the next
+// sign-in. (The scope attestation is kept: it exists on this device only, and
+// losing it would show calorie targets to someone who opted out of them.)
 export function clearBootCaches() {
   try {
     const stale: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key?.startsWith(STATE_KEY_PREFIX) || key?.startsWith(SYNC_BASE_KEY_PREFIX)) stale.push(key);
+      if (!key) continue;
+      if (
+        key.startsWith(STATE_KEY_PREFIX) ||
+        key.startsWith(SYNC_BASE_KEY_PREFIX) ||
+        PERSONAL_PLAN_PREFIXES.some(prefix => key.startsWith(prefix))
+      )
+        stale.push(key);
     }
     for (const key of stale) localStorage.removeItem(key);
     localStorage.removeItem(SESSION_KEY);
