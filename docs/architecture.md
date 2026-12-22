@@ -581,7 +581,9 @@ from "O" in source code, which reads as a stray mark in a consumer nutrition/sho
 every other theme is a full `:root[data-theme="<id>"]` block in `index.css`. `ThemeSwitcher.tsx` renders the
 picker, writes the chosen id to `data-theme` on `<html>`, and persists it via `grocery.theme.v1` in
 `localStorage`. `THEME_META_COLOR` (also in `preferences.ts`) mirrors each theme's `--color-background` as
-a literal hex for the PWA `theme-color` meta tag, since that can't read a CSS custom property.
+a literal hex for the PWA `theme-color` meta tag, since that can't read a CSS custom property; the inline
+boot script in `index.html` repeats the Arduvaz hex, so changing it also changes that script's `sha256`
+in `vercel.json`'s CSP (hash the script body from the built `dist/index.html`).
 
 ### UI patterns (Smooth Pill, bottom sheets)
 
@@ -589,10 +591,12 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
 
 - **Smooth Pill (SP)** — the standard tab style across the app: a light `bg-accent/50` container
   (`rounded-lg p-1`), with the active tab rendered as its own `bg-background` pill
-  (`rounded-md shadow-signal-sm`) and inactive tabs as plain
-  `text-muted-foreground hover:text-foreground` text, no visible border. `shadow-signal-sm` (defined
-  in [src/index.css](../src/index.css)) is the same footprint as Tailwind's `shadow-sm` but tinted with
-  `--color-signal` via `color-mix` instead of flat black, so it stays theme-aware.
+  (`rounded-md`) and inactive tabs as plain `text-muted-foreground hover:text-foreground` text, no
+  visible border. The active pill's depth comes from the global `.sp-trigger[data-state="active"]` /
+  `[data-active="true"]` rule in [src/index.css](../src/index.css): a 1px inset ring all round plus a
+  soft drop shadow, both tinted with `--color-signal` via `color-mix` (red on Nane, blue on Arduvaz,
+  where the ring alone is used), so it stays theme-aware. The same rule marks the AppHeader title
+  pencil chip and the active bottom-nav tab.
   Implemented once in [src/components/ui/smooth-pill.tsx](../src/components/ui/smooth-pill.tsx):
   `<SmoothPillTabs value={...} onChange={...} items={[{ value, label }]} />` for the common case
   (a plain button group not already wired to a Radix `Tabs` root — see its usage in

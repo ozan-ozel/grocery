@@ -24,7 +24,7 @@ const THEME_IDS = new Set<string>(THEME_OPTIONS.map((t) => t.id));
 // custom property.
 export const THEME_META_COLOR: Record<Theme, string> = {
   light: "#F2F5F2",
-  arduvaz: "#0A0E14",
+  arduvaz: "#11161F",
 };
 
 // Mirrors each theme's --color-signal from index.css — the accent used for
