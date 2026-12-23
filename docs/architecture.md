@@ -479,7 +479,9 @@ untouched. On the client one shared store per user (`useMealPersonalization`, pu
 actions save, and a device that has not loaded the server copy this session sends no plan structure. In Kişisel
 Plan the profile card is locked until **Düzenle**: edits (plan name, profile fields, the scope attestation) sit
 in a component draft, with the target summary previewing it, and are saved in one go by **Kaydet**
-(`savePlanBody`) or dropped by **Vazgeç**. Leaving with unsaved changes — another bottom-nav section (App's
+(`savePlanBody`) or dropped by **Vazgeç**. **Kaydet** is disabled while `validateProfile` reports an error (a cleared
+number box reads as 0), with the errors listed above it; without valid age/height/weight the meal plan shows
+`INVALID_PROFILE_MESSAGE` instead of the macro card. Leaving with unsaved changes — another bottom-nav section (App's
 `selectSection` goes through `src/lib/leaveGuard.ts`) or the other plan — asks first (`UnsavedChangesDialog`:
 Kaydet / Değişiklikleri at / Düzenlemeye dön). Edit mode also pushes a same-URL history entry
 (`src/hooks/useHistoryEntry.ts`), so the phone's back button closes edit mode — asking first when something

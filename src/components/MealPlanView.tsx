@@ -26,7 +26,11 @@ import { lookupNutrition, type Nutrition } from "@/lib/nutrition";
 import { MacroSummaryCard } from "@/components/MacroSummaryCard";
 import { useScopeAttestation } from "@/hooks/useScopeAttestation";
 import { OUT_OF_SCOPE_MESSAGE } from "@/lib/safetyCopy";
-import { planningMacros, INCOMPATIBLE_TARGETS_MESSAGE } from "@/lib/planningMacros";
+import {
+  planningMacros,
+  INCOMPATIBLE_TARGETS_MESSAGE,
+  INVALID_PROFILE_MESSAGE,
+} from "@/lib/planningMacros";
 import { MealContainer, MEAL_LABELS } from "@/components/MealContainer";
 import { BatchSheet } from "@/components/BatchSheet";
 import { BatchAllocateSheet } from "@/components/BatchAllocateSheet";
@@ -470,7 +474,7 @@ export function MealPlanView({
             </p>
           ) : !planningTarget ? (
             <p className="rounded-lg border border-border bg-card p-3 text-xs text-muted-foreground">
-              {INCOMPATIBLE_TARGETS_MESSAGE}
+              {targets ? INCOMPATIBLE_TARGETS_MESSAGE : INVALID_PROFILE_MESSAGE}
             </p>
           ) : (
             <MacroSummaryCard
