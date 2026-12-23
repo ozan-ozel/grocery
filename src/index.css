@@ -126,9 +126,16 @@
   align-items: center;
   justify-content: center;
   gap: 0.875rem;
-  background: var(--color-background);
+  /* White, not the page color: Android draws its own splash first from the
+     manifest (the icon's opaque white tile on background_color), and a white
+     background there and here makes the tile blend in instead of showing as a
+     square. The dark theme keeps its page color. */
+  background: #ffffff;
   color: var(--color-foreground);
   font-family: var(--font-sans);
+}
+:root[data-theme="arduvaz"] .boot-splash {
+  background: var(--color-background);
 }
 .brand-mark {
   display: inline-block;
