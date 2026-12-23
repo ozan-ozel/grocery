@@ -539,8 +539,13 @@ home: the checked items of the active list and of lists closed in the last 7 day
 never the shopping catalog's fuzzy matcher). The user removes or adds foods for the day (`pantryEdits.ts`).
 Ready and saved meals that share at least one food are ranked by fewest missing foods, then preference tier,
 soft conflicts, and — when targets apply — the same per-meal slot score as "Sana uygun"
-(`scoreMealForSlot` in `mealRecommend.ts`); each row says "Evdekilerle hazır" or "Eksik: …". No table or
-endpoint: lists reach the sheet as props from App via MealPlanView.
+(`scoreMealForSlot` in `mealRecommend.ts`); each row says "Evdekilerle hazır" or "Eksik: …". Like "Sana
+uygun", the list keeps only meals that fit the sheet's slot (`fitsSlot`), with a "Tüm yemekleri göster" way out
+(saved meals carry no tags and count as main meals). "Listeye ekle" beside "Eksik: …" adds the missing foods,
+at the row's portion grams, to the active shopping list through MealPlanView's `onAddShoppingItem`; once all
+are on the list it reads "Listede ✓" and a second tap removes them. Being on the list does not make a food
+"at home" — only checking it off does. No table or endpoint: lists reach the sheet as props from App via
+MealPlanView.
 
 The limits (name length, item and step counts, characters per step, grams per item, and a per-user cap) are
 enforced server-side in `api/personal-plan.ts` and partly mirrored in `SAVED_MEAL_LIMITS` in

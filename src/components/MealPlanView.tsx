@@ -646,6 +646,9 @@ export function MealPlanView({
         onUpdateSaved={savedMeals.update}
         onDeleteSaved={savedMeals.remove}
         onSelect={handleMealSelect}
+        onAddShoppingItem={onAddShoppingItem}
+        onRemoveShoppingItem={onRemoveShoppingItem}
+        isOnShoppingList={isOnShoppingList}
         openEditMealId={editSavedMealId}
       />
 

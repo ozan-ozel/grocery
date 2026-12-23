@@ -60,7 +60,7 @@
 
 	For mvp, covered with exclude function. - MISSING
 
-	Using what is at home (DEC-065): "Evdekiler" tab in the Yemekler sheet guesses the pantry from recently checked shopping items and ranks meals by coverage - IN PROGRESS 2026-12-23 on feature/evdekiler (untested), see docs/mvp-scope/food-selection-mvp.md
+	Using what is at home (DEC-065): "Evdekiler" tab in the Yemekler sheet guesses the pantry from recently checked shopping items and ranks meals by coverage - SHIPPED 2026-12-23 (owner test pending); slot filter and "Listeye ekle" for the missing foods on feature/evdekiler-slot-and-missing, see docs/mvp-scope/food-selection-mvp.md
 
 ## Meal Construction/Prep - SCOPED, see docs/mvp-scope/meal-construction-mvp.md
 

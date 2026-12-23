@@ -20,7 +20,7 @@ what I have?" — pick a meal in a few taps and put it in the evening slot. Spee
 - No pantry table, no new column, no migration, no new endpoint (12-function limit; `DEC-065`'s note warns
   against a speculative pantry schema). Everything derives from the shopping-list state already on the device.
 - No multi-day plan, no "use it up before it spoils", no quantities (we never know how much is left).
-- No "add the missing items to the list" button in this version.
+- ~~No "add the missing items to the list" button in this version.~~ Added in the follow-up below.
 - No assumed staples (salt, oil, water). Inventing a staple list would be a guess presented as fact.
 
 ## Anti-goals
@@ -77,3 +77,18 @@ sheet's search already does where possible).
 
 Trio for `DEC-065` (`food-selection-mvp.md` status, `roadmap_v2.md` line, `DEC_REGISTER.md` row note,
 `mvp-scope/README.md`); `architecture.md` (persisted key row, the tab in "Saved meals"); `CURRENT_STATE.md`.
+
+## Follow-up (2026-12-23): slot filter and "Listeye ekle"
+
+Approved by the owner after the first version shipped.
+
+- **Slot.** The list keeps only meals that fit the sheet's slot, by the same `fitsSlot` rule as "Sana uygun"
+  (kahvaltı → breakfast-tagged, ara → snack-tagged, öğle/akşam → the rest). Saved meals have no tags and
+  count as main meals, so a "Tüm yemekleri göster (+N)" link below the list turns the filter off for the
+  visit ("Sadece bu öğüne uygunları göster" turns it back on). With nothing left for the slot it says so
+  and still offers the link.
+- **Listeye ekle.** Beside "Eksik: …", a button adds the missing foods to the active shopping list with the
+  row's portion grams (summed when a food repeats), through the same `onAddShoppingItem` the day's plan uses;
+  a food already on the list is skipped. When every missing food is on the list the button reads
+  "Listede ✓", and a tap removes them (same as the plan's evening-meal toggle).
+- **Not "at home".** Being on the list changes nothing in the guess; only checking an item off does.
