@@ -232,7 +232,10 @@ function Invoke-Teardown($Ctx) {
   $r = [ordered]@{ ignore = 'n/a'; server = 'none owned'; state = 'none' }
   $st = Read-State $Ctx
 
-  # 1. Restore .vercelignore first - it is the deployability hazard, independent of process handling.
+  # 1. Restore .vercelignore first - it is the deployability hazard, independent of process handling. A running
+  #    `vercel dev` holds the file open, so this first try can fail with a sharing violation; it is retried below
+  #    once the server is stopped.
+  $ignoreError = $null
   try {
     switch (Get-IgnoreState $Ctx) {
       'toggled' { $r.ignore = Restore-Ignore $Ctx }
@@ -240,7 +243,7 @@ function Invoke-Teardown($Ctx) {
       default   { $r.ignore = 'unexpected shape - left untouched' }
     }
   }
-  catch { $r.ignore = 'ERROR restoring .vercelignore - check it by hand' }
+  catch { $ignoreError = $_.Exception.Message }
 
   # 2. Stop only processes proven ours (PID + start time): the root's whole tree first (which normally takes the
   #    listener down with it), then the recorded listener on its own only if it is somehow still alive.
@@ -261,6 +264,16 @@ function Invoke-Teardown($Ctx) {
     elseif ($rootStopped) { $r.server = 'owned process tree stopped (the listener needed a separate stop)' }
     elseif ($listenerStoppedSeparately) { $r.server = 'owned listener stopped (the root had already exited)' }
     else { $r.server = 'recorded server no longer running (or PID/start-time no longer match - not touched)' }
+  }
+
+  # 2b. Retry the restore now that our server no longer holds the file (handles can take a moment to close).
+  if ($ignoreError) {
+    for ($i = 0; $i -lt 10 -and $ignoreError; $i++) {
+      Start-Sleep -Milliseconds 500
+      try { $r.ignore = Restore-Ignore $Ctx; $r.ignore = $r.ignore + ' (after the server stopped)'; $ignoreError = $null }
+      catch { $ignoreError = $_.Exception.Message }
+    }
+    if ($ignoreError) { $r.ignore = 'ERROR restoring .vercelignore - check it by hand (' + $ignoreError + ')' }
   }
 
   # 3. Remove our own state and logs (logs are never read or printed), then the state directory itself - only
