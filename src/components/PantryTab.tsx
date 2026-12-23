@@ -11,10 +11,10 @@ import { todayDateStr } from "@/hooks/useMealPlan";
 import type { ScoredMeal } from "@/lib/mealMatch";
 import type { MealSlot } from "@/lib/mealPlan";
 import type { MacroTotals } from "@/lib/mealNutrition";
-import { scoreMealForSlot } from "@/lib/mealRecommend";
-import type { PortionId } from "@/lib/meals";
+import { fitsSlot, scoreMealForSlot } from "@/lib/mealRecommend";
+import { MEAL_PORTIONS, scaleMealItems, type PortionId } from "@/lib/meals";
 import { lookupNutrition, type Nutrition, type NutritionMap } from "@/lib/nutrition";
-import { applyPantryEdits, guessPantry, rankByPantry } from "@/lib/pantry";
+import { applyPantryEdits, guessPantry, rankByPantry, type PantryMatch } from "@/lib/pantry";
 import { loadPantryEdits, savePantryEdits, type PantryEdits } from "@/lib/pantryEdits";
 import type { List } from "@/lib/store";
 
@@ -32,7 +32,13 @@ type Props = {
   remaining: MacroTotals;
   filledSlots: ReadonlySet<MealSlot>;
   rankByMacros: boolean;
+  // The sheet's portion, used when a match has no slot-scored portion of its own.
+  defaultPortion: PortionId;
   renderRow: (meal: ScoredMeal, portionId: PortionId | null) => JSX.Element;
+  // The active shopping list, by food name (same calls as the day's plan uses).
+  onAddShoppingItem: (name: string, qty: string) => void;
+  onRemoveShoppingItem: (name: string) => void;
+  isOnShoppingList: (name: string) => boolean;
 };
 
 const SEARCH_LIMIT = 6;
@@ -53,13 +59,20 @@ export function PantryTab({
   remaining,
   filledSlots,
   rankByMacros,
+  defaultPortion,
   renderRow,
+  onAddShoppingItem,
+  onRemoveShoppingItem,
+  isOnShoppingList,
 }: Props) {
   const scope = tenantId ?? "local";
   const today = todayDateStr();
   const [edits, setEdits] = useState<PantryEdits>(() => loadPantryEdits(scope, today));
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
+  // Off by default: the list follows the slot like "Sana uygun" does. Saved
+  // meals carry no tags and so count as main meals, hence the way out.
+  const [showAll, setShowAll] = useState(false);
 
   const guess = useMemo(
     () => guessPantry(lists, activeListId, foods, Date.now()),
@@ -68,7 +81,7 @@ export function PantryTab({
   const have = applyPantryEdits(guess, edits);
   const haveSet = new Set(have);
 
-  const matches = rankByPantry(
+  const allMatches = rankByPantry(
     candidates,
     haveSet,
     catalog,
@@ -76,6 +89,29 @@ export function PantryTab({
       ? (meal) => scoreMealForSlot(meal, slot, remaining, filledSlots, catalog)
       : null
   );
+  const slotMatches = slot ? allMatches.filter(({ meal }) => fitsSlot(meal, slot)) : allMatches;
+  const matches = showAll ? allMatches : slotMatches;
+  const otherCount = allMatches.length - slotMatches.length;
+
+  // The missing foods with the grams of the portion the row shows (summed when
+  // a food appears twice), keyed by the same canonical name coverage uses.
+  function missingItems({ meal, coverage, portionId }: PantryMatch) {
+    const factor = MEAL_PORTIONS.find((p) => p.id === (portionId ?? defaultPortion))?.factor ?? 1;
+    const missing = new Set(coverage.missing);
+    const grams = new Map<string, number>();
+    for (const item of scaleMealItems(meal.items, factor)) {
+      const name = lookupNutrition(catalog, item.foodId)?.name_tr ?? item.foodId;
+      if (missing.has(name)) grams.set(name, (grams.get(name) ?? 0) + item.grams);
+    }
+    return [...grams];
+  }
+
+  function toggleMissingOnList(match: PantryMatch, onList: boolean) {
+    for (const [name, g] of missingItems(match)) {
+      if (onList) onRemoveShoppingItem(name);
+      else if (!isOnShoppingList(name)) onAddShoppingItem(name, `${g}g`);
+    }
+  }
 
   function updateEdits(next: PantryEdits) {
     setEdits(next);
@@ -185,27 +221,59 @@ export function PantryTab({
         <div className={emptyClass}>
           Son 7 günde alındı işaretlediğin bir ürün yok. Evde olanları + Ekle ile seçebilirsin.
         </div>
-      ) : matches.length === 0 ? (
+      ) : allMatches.length === 0 ? (
         <div className={emptyClass}>Bu malzemelerle eşleşen bir yemek bulamadık.</div>
       ) : (
         <section className="space-y-2">
           <p className={sectionLabel}>BU MALZEMELERLE</p>
-          {matches.map(({ meal, coverage, portionId }) => {
+          {matches.length === 0 && (
+            <div className={emptyClass}>Bu öğüne uygun bir yemek bulamadık.</div>
+          )}
+          {matches.map((match) => {
+            const { meal, coverage, portionId } = match;
             const more = coverage.missing.length - MISSING_SHOWN;
+            const onList =
+              coverage.missing.length > 0 && coverage.missing.every((name) => isOnShoppingList(name));
             return (
               <div key={meal.id} className="space-y-1">
                 {renderRow(meal, portionId)}
                 {coverage.missing.length === 0 ? (
                   <p className="text-xs text-signal">Evdekilerle hazır</p>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Eksik: {coverage.missing.slice(0, MISSING_SHOWN).join(", ")}
-                    {more > 0 ? ` +${more}` : ""}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 text-xs text-muted-foreground">
+                      Eksik: {coverage.missing.slice(0, MISSING_SHOWN).join(", ")}
+                      {more > 0 ? ` +${more}` : ""}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => toggleMissingOnList(match, onList)}
+                      aria-pressed={onList}
+                      aria-label={
+                        onList
+                          ? `${meal.nameTr} eksiklerini listeden çıkar`
+                          : `${meal.nameTr} eksiklerini listeye ekle`
+                      }
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs ${
+                        onList
+                          ? "border-signal text-signal"
+                          : "border-border text-muted-foreground hover:border-primary hover:text-primary active:border-primary active:text-primary"
+                      }`}>
+                      {onList ? "Listede ✓" : "Listeye ekle"}
+                    </button>
+                  </div>
                 )}
               </div>
             );
           })}
+          {slot && otherCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAll(!showAll)}
+              className="w-full py-2 text-center text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground active:text-foreground">
+              {showAll ? "Sadece bu öğüne uygunları göster" : `Tüm yemekleri göster (+${otherCount})`}
+            </button>
+          )}
         </section>
       )}
     </div>

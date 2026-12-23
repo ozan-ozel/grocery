@@ -57,6 +57,10 @@ type Props = {
   // `factor` is the portion multiplier over the meal's authored grams (1 = as
   // saved/authored); the caller scales the items with scaleMealItems.
   onSelect: (meal: Meal, factor: number) => void;
+  // The active shopping list, for Evdekiler's "Listeye ekle" (eksikler).
+  onAddShoppingItem: (name: string, qty: string) => void;
+  onRemoveShoppingItem: (name: string) => void;
+  isOnShoppingList: (name: string) => boolean;
   // A saved meal id to open straight into edit mode for, instead of the
   // normal Yemeklerim list — set when a MealGroup's edit pencil opens this
   // sheet. Ignored (falls back to the list) if the id no longer matches a
@@ -98,6 +102,9 @@ function MealsSheetBody({
   onUpdateSaved,
   onDeleteSaved,
   onSelect,
+  onAddShoppingItem,
+  onRemoveShoppingItem,
+  isOnShoppingList,
   openEditMealId,
 }: Props) {
   const editTarget = openEditMealId
@@ -345,7 +352,11 @@ function MealsSheetBody({
         remaining={remaining}
         filledSlots={filledSlots}
         rankByMacros={!hideRecommendations && remaining.kcal > 0}
+        defaultPortion={portion}
         renderRow={(meal, portionId) => builtInRow(meal, "pantry", portionId ?? portion)}
+        onAddShoppingItem={onAddShoppingItem}
+        onRemoveShoppingItem={onRemoveShoppingItem}
+        isOnShoppingList={isOnShoppingList}
       />
     );
   } else {
