@@ -343,7 +343,11 @@ it was removed as dead code (the old, now-historical `docs/archive/roadmap.md` #
   `vercel.json` must carry.
 - **Opening without a connection:** `pwa/sw.js` is a template that `vite.config.ts` fills with the built file list and
   emits as `/sw.js` (registered in production builds only). Pages are network-first with a 4 s limit, built files
-  come from the cache, and `/api/*` is never touched. There is no `skipWaiting`, so an open page keeps its own chunks.
+  come from the cache, and `/api/*` is never touched. A new worker waits (no automatic `skipWaiting`), so an open page
+  keeps its own chunks; `src/lib/swUpdate.ts` notices the waiting worker (also re-checking when the app returns to
+  the foreground) and `UpdateBar` shows "Yeni sürüm hazır" above the bottom nav. **Yenile** posts `SKIP_WAITING`,
+  and the page reloads on `controllerchange`; **Sonra** hides the bar until the next load. A first install on a
+  device shows no bar.
 - **Who is signed in while offline:** when `/api/auth-session` can't be reached (or takes over 6 s) and a cached list
   exists, `useAuth` returns the remembered user as `offline`. Until the server confirms that identity, `apiFetch` holds
   reads and fails writes, only the shopping list is shown, and nothing is sent. A different user or a 401 drops the
