@@ -42,6 +42,10 @@ const PERSONAL_PLAN_PREFIXES = [
   `${PERSONAL_PLAN_DRAFT_KEY}:`,
 ];
 
+// Evdekiler's day-scoped edits (src/lib/pantryEdits.ts), one key per tenant.
+export const PANTRY_EDITS_KEY = "grocery.pantryEdits.v1";
+const TENANT_PREFIXES = [STATE_KEY_PREFIX, SYNC_BASE_KEY_PREFIX, `${PANTRY_EDITS_KEY}:`];
+
 export type SessionHint = { email: string | null; userId: string };
 
 function readJson(key: string): unknown {
@@ -161,8 +165,7 @@ export function clearBootCaches() {
       const key = localStorage.key(i);
       if (!key) continue;
       if (
-        key.startsWith(STATE_KEY_PREFIX) ||
-        key.startsWith(SYNC_BASE_KEY_PREFIX) ||
+        TENANT_PREFIXES.some(prefix => key.startsWith(prefix)) ||
         PERSONAL_PLAN_PREFIXES.some(prefix => key.startsWith(prefix))
       )
         stale.push(key);

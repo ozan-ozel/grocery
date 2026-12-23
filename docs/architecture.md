@@ -193,6 +193,7 @@ several independent layers with different scopes:
 | Onboarding quick-setup seen?                   | `grocery.onboarding.v1:<userId>`                                                        | device             | no                                                    |
 | Personal plan profile (up to two plans) | `grocery.personalPlan.v2:<userId>` (local cache; `v1:<userId>` still written, primary plan only) + Supabase `personal_plan` table | per user | yes, via `api/personal-plan.ts` |
 | Unsaved Kişisel Plan edit | `grocery.personalPlanDraft.v1:<userId>` = `{ plan, body, scope }` (`src/lib/planDraft.ts`) | per user, per browser | no — written while the edit differs from the saved plan, removed on save/discard/sign-out |
+| Evdekiler corrections | `grocery.pantryEdits.v1:<tenantId>` = `{ date, added, removed }` (canonical `name_tr`s; `src/lib/pantryEdits.ts`) | per tenant, per browser | no — ignored once `date` is not today, removed on sign-out |
 | Out-of-scope self-attestation (DEC-012) | `grocery.scopeAttestation.v1:<userId>` = `"out"` (absent = in scope) + `personal_plan.out_of_scope` (null = never answered) | per user | yes, with the profile's PUT (`src/lib/scopeAttestation.ts`); before a profile exists it stays in the browser until the first profile save |
 | Boot cache (session hint, active tenant, sync base) | `grocery.session.v1`, `grocery.activeTenant.v1`, `grocery.syncBase.v1:<tenantId>` (`src/lib/bootCache.ts`, alongside the `grocery.state.v1:` mirror) | device | no |
 | Nutrition catalog cache | `grocery.nutrition.v2` (`src/lib/nutrition.ts`): `{ row, ts }` per name, entries expire after 5 min; replaced wholesale by `rememberNutrition` after an upload | device | no (cache of `/api/nutrition`) |
@@ -524,7 +525,16 @@ serves a second resource: `vercel.json` rewrites `/api/saved-meals` to
 DELETE `?id=`; a per-user cap answers 409). The client side is `src/lib/savedMeals.ts` (type,
 validation, the `savedMealToMeal` adapter that lets saved meals reuse every `Meal` helper, and the
 fetch wrappers) and `src/hooks/useSavedMeals.ts`. The Yemekler sheet is `src/components/MealsSheet.tsx`
-(tabs Yemeklerim / Hazır Yemekler / Tarifler).
+(tabs Yemeklerim / Hazır Yemekler / Tarifler / Evdekiler).
+
+**Evdekiler** (`src/components/PantryTab.tsx`, pure logic in `src/lib/pantry.ts`, `DEC-065`) guesses what is at
+home: the checked items of the active list and of lists closed in the last 7 days, mapped to a catalog
+`name_tr` by exact identity only (the item's `foodId` = `Nutrition.food_id`, else `resolveFood` on its name —
+never the shopping catalog's fuzzy matcher). The user removes or adds foods for the day (`pantryEdits.ts`).
+Ready and saved meals that share at least one food are ranked by fewest missing foods, then preference tier,
+soft conflicts, and — when targets apply — the same per-meal slot score as "Sana uygun"
+(`scoreMealForSlot` in `mealRecommend.ts`); each row says "Evdekilerle hazır" or "Eksik: …". No table or
+endpoint: lists reach the sheet as props from App via MealPlanView.
 
 The limits (name length, item and step counts, characters per step, grams per item, and a per-user cap) are
 enforced server-side in `api/personal-plan.ts` and partly mirrored in `SAVED_MEAL_LIMITS` in

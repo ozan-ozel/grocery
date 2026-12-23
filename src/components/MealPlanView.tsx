@@ -44,6 +44,7 @@ import {
 import { batchDateLabel, hasRemaining } from "@/lib/preparationBatch";
 import type { LoggedEntry } from "@/hooks/useRemainingToday";
 import type { MealGroupInfo } from "@/lib/mealGroups";
+import type { List } from "@/lib/store";
 
 // DEC-069 batch-prep UI is hidden (2026-09-20): the Yemekler sheet was renamed and batch
 // prep still has to be re-wired to it. Flip to true to bring the "Toplu Hazırlıklar" row
@@ -64,6 +65,9 @@ type Props = {
   shoppingUndoVisible?: boolean;
   // Opens Kişisel Plan from the macro card's "Hedeflerini kişiselleştir".
   onOpenPersonalPlan?: () => void;
+  // Shopping lists, for the Yemekler sheet's "Evdekiler" tab.
+  lists: List[];
+  activeListId: string | null;
 };
 
 export function MealPlanView({
@@ -74,6 +78,8 @@ export function MealPlanView({
   onRemoveShoppingItem,
   shoppingUndoVisible,
   onOpenPersonalPlan,
+  lists,
+  activeListId,
 }: Props) {
   const { foods, catalogMap, status } = useFoodCatalog();
   const {
@@ -626,6 +632,9 @@ export function MealPlanView({
         filledSlots={filledSlots}
         targetsEstimated={targetsAreExample}
           hideRecommendations={outOfScope || !planningTarget}
+        lists={lists}
+        activeListId={activeListId}
+        tenantId={householdId}
         canSaveMeals={!!userId}
         savedMeals={savedMeals.savedMeals}
         savedLoading={savedMeals.isLoading}
