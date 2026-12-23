@@ -178,7 +178,9 @@ Details:
   CRLF-preserving `.vercelignore` edit (marker `#AGENT-SESSION-TEMP#`), then the server (root PID + process start
   time recorded; the port listener recorded only if it descends from that root), then a `{ready:true}` poll — any
   failure rolls back the edit, the owned processes and the state. `down` restores the line first, stops only
-  processes whose PID *and* start time still match, and deletes state and logs. The server logs are never printed
+  processes whose PID *and* start time still match, and deletes state and logs. A running `vercel dev` can hold
+  `.vercelignore` open, so when that first restore fails (`File.Replace`: file in use) `down` retries it for up to
+  5 s after the server has stopped and reports `restored (after the server stopped)`. The server logs are never printed
   (a redeem request URL carries the token).
 - `npm run agent-mint` ([scripts/agent-mint.mjs](../scripts/agent-mint.mjs); **the developer runs it in their own
   terminal, never through Claude Code**) asks for the secret at a masked TTY prompt (it refuses without a TTY),
