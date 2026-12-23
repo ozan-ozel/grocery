@@ -111,7 +111,7 @@ layer and themselves use the service role for their lookups.
 | `item-category-memory.ts` | GET, PUT | `item_category_memory` | caller session |
 | `meal-entries.ts` | GET (range), POST, PATCH, DELETE | `meal_entries` | caller session; service role only for `mealEntryHouseholdId` (finds an entry's household from its id) |
 | `preparation-batches.ts` | GET, POST only (immutable snapshots) | `preparation_batches` | caller session |
-| `personal-plan.ts` | `/api/personal-plan` GET, PUT; `/api/saved-meals` GET, POST, PATCH, DELETE via `vercel.json` rewrite (`?_resource=saved-meals`) | `personal_plan`, `saved_meals` | caller session, **per user** (`requireUser`, no household) |
+| `personal-plan.ts` | `/api/personal-plan` GET, PUT (incl. optional `out_of_scope`); `/api/saved-meals` GET, POST, PATCH, DELETE via `vercel.json` rewrite (`?_resource=saved-meals`) | `personal_plan`, `saved_meals` | caller session, **per user** (`requireUser`, no household) |
 | `nutrition.ts` | GET (browse), POST (by names), PUT (bulk upsert, **admin only**) | `nutrition` | reads: anon key server-side; PUT: `requireAdmin` then service role |
 | `auth-google.ts` | public `/api/auth-google-start` and `/api/auth-callback` via rewrites (`?_action=start\|callback`) | Google OAuth + Supabase Auth | public; callback links identity with the service role |
 | `auth-session.ts` | GET → identity hint `{ email, userId }`, 401 if none | — | `requireUser` |
@@ -193,7 +193,7 @@ several independent layers with different scopes:
 | Onboarding quick-setup seen?                   | `grocery.onboarding.v1:<userId>`                                                        | device             | no                                                    |
 | Personal plan profile (up to two plans) | `grocery.personalPlan.v2:<userId>` (local cache; `v1:<userId>` still written, primary plan only) + Supabase `personal_plan` table | per user | yes, via `api/personal-plan.ts` |
 | Unsaved Kişisel Plan edit | `grocery.personalPlanDraft.v1:<userId>` = `{ plan, body, scope }` (`src/lib/planDraft.ts`) | per user, per browser | no — written while the edit differs from the saved plan, removed on save/discard/sign-out |
-| Out-of-scope self-attestation (DEC-012) | `grocery.scopeAttestation.v1:<userId>` = `"out"` (absent = in scope) | per user, per browser | no — browser only; another device asks again |
+| Out-of-scope self-attestation (DEC-012) | `grocery.scopeAttestation.v1:<userId>` = `"out"` (absent = in scope) + `personal_plan.out_of_scope` (null = never answered) | per user | yes, with the profile's PUT (`src/lib/scopeAttestation.ts`); before a profile exists it stays in the browser until the first profile save |
 | Boot cache (session hint, active tenant, sync base) | `grocery.session.v1`, `grocery.activeTenant.v1`, `grocery.syncBase.v1:<tenantId>` (`src/lib/bootCache.ts`, alongside the `grocery.state.v1:` mirror) | device | no |
 | Nutrition catalog cache | `grocery.nutrition.v2` (`src/lib/nutrition.ts`): `{ row, ts }` per name, entries expire after 5 min; replaced wholesale by `rememberNutrition` after an upload | device | no (cache of `/api/nutrition`) |
 | Nutrition browse cache | `grocery.nutrition.browse.v2` (`src/lib/nutrition.ts`, `browseNutritionCached`): first page only, one entry per query, expires after `BROWSE_CACHE_TTL_MS` (5 min); dropped whenever nutrition rows are saved | device | no (cache of `GET /api/nutrition`) |
@@ -294,7 +294,7 @@ read the migration that creates or alters the table.
 | `item_category_memory` | `01` | `19` | `item-category-memory.ts` |
 | `meal_entries` | `01` and `07`; `combo_id` `12` | `19` | `meal-entries.ts` |
 | `preparation_batches` | `17`; RLS drift fix `18` | `19` | `preparation-batches.ts` |
-| `personal_plan` (per user) | `08`, `09`; exclusions `10`, `13`, `15`; second plan `30` | `19` | `personal-plan.ts` |
+| `personal_plan` (per user) | `08`, `09`; exclusions `10`, `13`, `15`; second plan `30`; `out_of_scope` `31` | `19` | `personal-plan.ts` |
 | `saved_meals` (per user) | `28` | `28` | `personal-plan.ts` (`/api/saved-meals`) |
 | `nutrition` (global) | no CREATE in repo; `14`, `16`, `29` alter | `24` (SELECT only) | `nutrition.ts` |
 | `app_private.nutrition_polish_20261029_backup` | `29` | RLS on, no policy; all grants revoked | none (rollback snapshot + applied marker) |
@@ -392,7 +392,7 @@ and authorizes nothing — every handler still validates the real cookie.
 
 `clearBootCaches` also clears every account's cached personal plan and unsaved plan edit (`grocery.personalPlan.v1:*` / `v2:*`, `grocery.personalPlanDraft.v1:*`; the key
 names live in `bootCache.ts`, and the server copy reloads on the next sign-in). It does not clear the older keys
-(`grocery.nutrition.v2`, onboarding, theme/prefs) or the device-only scope attestation
+(`grocery.nutrition.v2`, onboarding, theme/prefs) or the browser copy of the scope attestation
 (`grocery.scopeAttestation.v1:*`, kept so an opt-out from calorie targets is not silently lost); those remain
 isolated by the confirmed user id. **Not done:**
 `getClaims()` / custom JWT claims (Phase 4d) and the asset work (self-hosted fonts). Open items:

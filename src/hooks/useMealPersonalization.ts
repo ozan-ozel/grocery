@@ -12,6 +12,7 @@ import {
 import { migrateLegacyExclusions } from "@/lib/foodExclusions";
 import { fetchPersonalPlan, savePersonalPlan } from "@/lib/personalPlan";
 import { PERSONAL_PLAN_KEY_V1, PERSONAL_PLAN_KEY_V2 } from "@/lib/bootCache";
+import { hasUnsentScope, loadScope, markScopeSent, storeScope } from "@/lib/scopeAttestation";
 import {
   activeProfile,
   addSecondPlan as addSecondPlanTo,
@@ -226,8 +227,14 @@ function runSave(userId: string) {
   const entry = getEntry(userId);
   if (entry.plans === DEFAULT_PLANS) return;
   const includeStructure = entry.remoteLoaded || entry.structureTouched;
-  savePersonalPlan(normalizePlans(entry.plans), includeStructure).then(ok => {
+  // The scope answer goes only once this device knows the account's copy, or
+  // when it was changed here: a save before the fetch must not turn another
+  // device's "out" back into "in" (that would show targets it opted out of).
+  const scopeUnsent = hasUnsentScope(userId);
+  const outOfScope = entry.remoteLoaded || scopeUnsent ? loadScope(userId) : undefined;
+  savePersonalPlan(normalizePlans(entry.plans), includeStructure, outOfScope).then(ok => {
     if (ok) {
+      if (outOfScope !== undefined && loadScope(userId) === outOfScope) markScopeSent(userId);
       setEntry(userId, { hasSaved: true, saveError: false });
     } else {
       console.warn("[personalPlan] profile saved locally but failed to persist");
@@ -284,16 +291,32 @@ function startRemoteFetch(userId: string) {
     fetchState.set(userId, "done");
     if (server === null) {
       setEntry(userId, { remoteChecked: true, remoteLoaded: true });
+      if (hasUnsentScope(userId)) scheduleSave(userId);
       return;
     }
     setEntry(userId, {
-      plans: server,
+      plans: server.plans,
       hasSaved: true,
       remoteChecked: true,
       remoteLoaded: true,
     });
     persist(userId);
+    // Scope (DEC-012): an answer changed on this page wins and is sent; else
+    // the account's answer is adopted; else an "out" kept only in this browser
+    // (from before the account copy existed) is sent up.
+    if (hasUnsentScope(userId)) scheduleSave(userId);
+    else if (server.outOfScope !== null) {
+      if (server.outOfScope !== loadScope(userId)) storeScope(userId, server.outOfScope);
+    } else if (loadScope(userId)) scheduleSave(userId);
   });
+}
+
+// A change outside the plans themselves (the scope answer) that should reach
+// the server with the profile. No saved profile yet = no row to hold it; the
+// first profile save carries it.
+export function requestPlanSave(userId: string) {
+  if (getEntry(userId).plans === DEFAULT_PLANS) return;
+  scheduleSave(userId);
 }
 
 // Keeps `profile` stable between renders (MealPlanView uses it in effect

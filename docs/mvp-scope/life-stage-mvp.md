@@ -48,3 +48,8 @@ than adapting them, so it stays inside the "do not collect what you cannot act o
 per user in the browser only (`grocery.scopeAttestation.v1:<userId>`), no DB column. A red-flag note
 (DEC-013) is shown under the targets. Copy lives in `src/lib/safetyCopy.ts`; MVP-1 PROVISIONAL, worth a
 dietitian's read before a public launch.
+
+**2026-12-23 (branch, migration 31 applied live 2026-12-23):** the answer now also lives on the account
+(`personal_plan.out_of_scope`, saved with the profile), so another device no longer asks again. The
+browser copy still answers first; a device saves its answer only after it has read the account's, so it
+cannot turn another device's "out" back into "in".
