@@ -105,6 +105,9 @@ export function MealPlanView({
     updateItemQuantity,
     removeItem,
     dailyNutrition,
+    eatenNutrition,
+    setSlotEaten,
+    slotEaten,
     clearSlot,
     clearDay,
     undoLast,
@@ -465,7 +468,8 @@ export function MealPlanView({
             </p>
           ) : (
             <MacroSummaryCard
-              consumed={totals}
+              consumed={eatenNutrition(true)}
+              planned={eatenNutrition(false)}
               target={targetMacros}
               isEstimated={targetsAreExample}
               onPersonalize={onOpenPersonalPlan}
@@ -525,6 +529,8 @@ export function MealPlanView({
                     setMealModalOpen(true);
                   }}
                   onClear={() => clearSlot(slot)}
+                  eaten={slotEaten(slot)}
+                  onToggleEaten={() => setSlotEaten(slot, !slotEaten(slot))}
                   proteinTargetG={proteinTarget}
                 />
               ));

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { MealItem } from "@/lib/localMealPlan";
 import { calculateItemsNutrition, findUncountedFoods, uncountedNote } from "@/lib/localMealPlan";
 import type { NutritionMap } from "@/lib/nutrition";
@@ -29,6 +30,10 @@ type Props = {
   onEditSavedMeal?: (mealId: string) => void;
   // Removes every item in this slot as one undoable step.
   onClear: () => void;
+  // Every item in the slot is marked eaten.
+  eaten: boolean;
+  // "Yedim": marks the slot's items eaten; when already eaten, back to planned.
+  onToggleEaten: () => void;
   // Protein target range for this occasion (min/max grams).
   // Absent when the user is outside the app's automated scope (DEC-012).
   proteinTargetG?: { min: number; max: number };
@@ -55,6 +60,8 @@ export function MealContainer({
   mealNameFor,
   onEditSavedMeal,
   onClear,
+  eaten,
+  onToggleEaten,
   proteinTargetG,
 }: Props) {
   const updateItemQuantity = onUpdateItemQuantity ?? (() => {});
@@ -146,7 +153,25 @@ export function MealContainer({
               </MealGroup>
             ),
           )}
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              aria-pressed={eaten}
+              onClick={onToggleEaten}
+              className={
+                eaten
+                  ? "flex items-center gap-1.5 rounded-md border border-signal/40 bg-signal/10 px-3 py-1.5 text-xs font-medium text-signal transition-colors"
+                  : "rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent active:bg-accent"
+              }>
+              {eaten ? (
+                <>
+                  <Check className="size-3.5" aria-hidden="true" />
+                  Yendi
+                </>
+              ) : (
+                "Yedim"
+              )}
+            </button>
             <button
               type="button"
               onClick={onClear}

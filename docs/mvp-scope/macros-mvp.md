@@ -51,6 +51,12 @@ actually eaten. Redistributing by occasion size, timing, or training proximity i
 `P: {consumed}g / {min}-{max}g hedef` for every slot, reading `occasionProteinTargetG()`'s existing
 flat band against that slot's actual consumed protein.
 
+**Planned vs eaten (2026-12-23, owner decision; branch, migrations 31/32 applied live 2026-12-23):** `meal_entries`
+gained `eaten_at`. "Yedim" on a meal slot marks it eaten; the daily macro card now rings what was
+eaten and shows the rest of the plan beside it ("· N plan"), so an uneaten meal no longer reads as
+consumed (audit `docs/product-relaunch/00-current-state.md` §4.5, item 3). The per-slot protein header
+above still counts the slot's whole plan. Past entries were backfilled as eaten.
+
 ## Min and max macros per meal
 
 The fixed four-slot structure and per-slot target-vs-consumed totals already exist. What is missing is

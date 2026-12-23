@@ -109,7 +109,7 @@ layer and themselves use the service role for their lookups.
 | `household-shares.ts` | `/api/household-shares` GET, POST, DELETE — owner only | `household_shares` | caller session; `requireHouseholdAccess({ ownerOnly })` |
 | `state.ts` | `/api/state?tenant=` GET, PUT | `sync_state` (falls back to `lists`/`items` hydration) | caller session; a 405 answers without an access lookup |
 | `item-category-memory.ts` | GET, PUT | `item_category_memory` | caller session |
-| `meal-entries.ts` | GET (range), POST, PATCH, DELETE | `meal_entries` | caller session; service role only for `mealEntryHouseholdId` (finds an entry's household from its id) |
+| `meal-entries.ts` | GET (range), POST, PATCH (`quantity_g`, `position`, `eaten_at`), DELETE | `meal_entries` | caller session; service role only for `mealEntryHouseholdId` (finds an entry's household from its id) |
 | `preparation-batches.ts` | GET, POST only (immutable snapshots) | `preparation_batches` | caller session |
 | `personal-plan.ts` | `/api/personal-plan` GET, PUT (incl. optional `out_of_scope`); `/api/saved-meals` GET, POST, PATCH, DELETE via `vercel.json` rewrite (`?_resource=saved-meals`) | `personal_plan`, `saved_meals` | caller session, **per user** (`requireUser`, no household) |
 | `nutrition.ts` | GET (browse), POST (by names), PUT (bulk upsert, **admin only**) | `nutrition` | reads: anon key server-side; PUT: `requireAdmin` then service role |
@@ -292,7 +292,7 @@ read the migration that creates or alters the table.
 | `sync_state` (list blob per tenant) | `06` | `19` | `state.ts` |
 | `lists`, `items` | `01` | `19` | none (dead; only `state.ts` hydration reads them) |
 | `item_category_memory` | `01` | `19` | `item-category-memory.ts` |
-| `meal_entries` | `01` and `07`; `combo_id` `12` | `19` | `meal-entries.ts` |
+| `meal_entries` | `01` and `07`; `combo_id` `12`; `eaten_at` `32` | `19` | `meal-entries.ts` |
 | `preparation_batches` | `17`; RLS drift fix `18` | `19` | `preparation-batches.ts` |
 | `personal_plan` (per user) | `08`, `09`; exclusions `10`, `13`, `15`; second plan `30`; `out_of_scope` `31` | `19` | `personal-plan.ts` |
 | `saved_meals` (per user) | `28` | `28` | `personal-plan.ts` (`/api/saved-meals`) |
@@ -555,6 +555,13 @@ reverse order through the cores, so undo never records itself. A removal records
 a restored entry returns to its place. One user action is one step (`runAsOneStep`): adding a meal, "Yedim",
 clearing a slot or the day. Components subscribe with `useMealPlanHistory`. Nothing here touches an
 endpoint, table or persisted key; bulk clear is N parallel `DELETE /api/meal-entries?id=` calls.
+
+**Planned vs eaten.** `meal_entries.eaten_at` (null = planned; `32`, which marked entries dated before the
+day it ran as eaten) splits the day. "Yedim" on a meal slot (`MealContainer`) PATCHes every entry in it to
+eaten, or back to planned when all are eaten — one undo step (`Change` kind `eaten`). "Yedim" on an evening
+suggestion creates its entries already eaten. `MacroSummaryCard` ("GÜNÜN MAKROLARI") rings and colors the
+eaten totals and shows the rest as "· N plan"; the per-slot headers and the remaining budget behind the
+evening suggestions still count the whole plan (`useMealPlan.eatenNutrition(eaten)` vs `dailyNutrition()`).
 
 New entries get `position` = one past the slot's highest position, read from the live cache — the server
 orders by `(date, slot, position)` only, so entries sharing a position come back in arbitrary order.

@@ -1,6 +1,6 @@
 // GET    /api/meal-entries?householdId=<id>&from=<date>&to=<date>  -> MealEntryRow[]  (read range)
 // POST   /api/meal-entries                                          -> MealEntryRow    (create)
-// PATCH  /api/meal-entries?id=<id>                                  -> MealEntryRow    (update)
+// PATCH  /api/meal-entries?id=<id>                                  -> MealEntryRow    (update; quantity_g, position, eaten_at)
 // DELETE /api/meal-entries?id=<id>                                  -> { ok: true }    (delete)
 //
 // Persists the Meal Plan tab's daily food+quantity entries. Nutrition is
@@ -32,6 +32,8 @@ export type MealEntryRow = {
   position: number;
   combo_id: string | null;
   batch_id: string | null;
+  // null = planned, not yet eaten (supabase/32-meal-entries-eaten-at.sql).
+  eaten_at: string | null;
 };
 
 const JSON_HEADERS = {
@@ -39,7 +41,14 @@ const JSON_HEADERS = {
   "cache-control": "no-store",
 };
 
-const SELECT_COLS = "id,household_id,date,slot,food_id,quantity_g,position,combo_id,batch_id";
+const SELECT_COLS = "id,household_id,date,slot,food_id,quantity_g,position,combo_id,batch_id,eaten_at";
+
+// eaten_at: an ISO timestamp, or null for "planned". Returns undefined when invalid.
+function parseEatenAt(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string" || Number.isNaN(Date.parse(value))) return undefined;
+  return new Date(value).toISOString();
+}
 
 const VALID_SLOTS = ["kahvalti", "ogle", "aksam", "ara"];
 
@@ -150,6 +159,7 @@ async function handleCreate(request: Request, user: AuthUser): Promise<Response>
     position?: unknown;
     combo_id?: unknown;
     batch_id?: unknown;
+    eaten_at?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -196,6 +206,10 @@ async function handleCreate(request: Request, user: AuthUser): Promise<Response>
   ) {
     return json({ error: "expected batch_id: string (non-empty) or null" }, 400);
   }
+  const eatenAt = body.eaten_at === undefined ? null : parseEatenAt(body.eaten_at);
+  if (eatenAt === undefined) {
+    return json({ error: "expected eaten_at: ISO timestamp or null" }, 400);
+  }
 
   const headers = {
     ...userRestHeaders(user),
@@ -213,6 +227,8 @@ async function handleCreate(request: Request, user: AuthUser): Promise<Response>
     position: typeof body.position === "number" ? body.position : 0,
     combo_id: typeof body.combo_id === "string" ? body.combo_id.trim() : null,
     batch_id: typeof body.batch_id === "string" ? body.batch_id.trim() : null,
+    // Left out when null so a create still works against a pre-32 table.
+    ...(eatenAt !== null ? { eaten_at: eatenAt } : {}),
   };
 
   try {
@@ -261,7 +277,7 @@ async function handleUpdate(request: Request, user: AuthUser): Promise<Response>
     return authErrorResponse(err);
   }
 
-  let body: { quantity_g?: unknown; position?: unknown };
+  let body: { quantity_g?: unknown; position?: unknown; eaten_at?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -276,9 +292,14 @@ async function handleUpdate(request: Request, user: AuthUser): Promise<Response>
     payload.quantity_g = body.quantity_g;
   }
   if (typeof body.position === "number") payload.position = body.position;
+  if (body.eaten_at !== undefined) {
+    const eatenAt = parseEatenAt(body.eaten_at);
+    if (eatenAt === undefined) return json({ error: "eaten_at must be an ISO timestamp or null" }, 400);
+    payload.eaten_at = eatenAt;
+  }
 
   if (Object.keys(payload).length === 0) {
-    return json({ error: "no fields to update (quantity_g, position)" }, 400);
+    return json({ error: "no fields to update (quantity_g, position, eaten_at)" }, 400);
   }
 
   const headers = {

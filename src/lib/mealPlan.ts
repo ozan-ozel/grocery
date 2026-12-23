@@ -15,6 +15,9 @@ export type MealEntry = {
   // mirroring mealId's own precedent exactly — every existing row is
   // unaffected (batchId: null).
   batchId: string | null;
+  // null = planned; an ISO timestamp = marked eaten ("Yedim"). A row read
+  // before supabase/32-meal-entries-eaten-at.sql ran has no value: planned.
+  eatenAt: string | null;
 };
 
 type MealEntryRow = {
@@ -28,6 +31,7 @@ type MealEntryRow = {
   // DB/API column keeps its pre-rename name; in code it is MealEntry.mealId.
   combo_id: string | null;
   batch_id: string | null;
+  eaten_at?: string | null;
 };
 
 function fromRow(row: MealEntryRow): MealEntry {
@@ -40,6 +44,7 @@ function fromRow(row: MealEntryRow): MealEntry {
     position: row.position,
     mealId: row.combo_id,
     batchId: row.batch_id,
+    eatenAt: row.eaten_at ?? null,
   };
 }
 
@@ -109,6 +114,8 @@ export type NewMealEntry = {
   mealId?: string;
   // DEC-069: set when this entry allocates from an existing PreparationBatch.
   batchId?: string;
+  // Set for a "Yedim" log (eaten on creation); absent = planned.
+  eatenAt?: string;
 };
 
 export async function createMealEntry(entry: NewMealEntry): Promise<MealEntry | null> {
@@ -126,6 +133,7 @@ export async function createMealEntry(entry: NewMealEntry): Promise<MealEntry | 
         position: entry.position,
         combo_id: entry.mealId ?? null,
         batch_id: entry.batchId ?? null,
+        ...(entry.eatenAt ? { eaten_at: entry.eatenAt } : {}),
       }),
     });
     if (!res.ok) {
@@ -142,6 +150,7 @@ export async function createMealEntry(entry: NewMealEntry): Promise<MealEntry | 
 export type MealEntryPatch = Partial<{
   quantityG: number;
   position: number;
+  eatenAt: string | null;
 }>;
 
 export async function updateMealEntry(
@@ -152,6 +161,7 @@ export async function updateMealEntry(
     const body: Record<string, unknown> = {};
     if (patch.quantityG !== undefined) body.quantity_g = patch.quantityG;
     if (patch.position !== undefined) body.position = patch.position;
+    if (patch.eatenAt !== undefined) body.eaten_at = patch.eatenAt;
 
     const res = await apiFetch(apiUrl(`/api/meal-entries?id=${encodeURIComponent(id)}`), {
       method: "PATCH",
