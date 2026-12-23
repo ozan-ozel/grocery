@@ -53,7 +53,7 @@ flat band against that slot's actual consumed protein.
 
 **Planned vs eaten (2026-12-23, owner decision; branch, migrations 31/32 applied live 2026-12-23):** `meal_entries`
 gained `eaten_at`. "Yedim" on a meal slot marks it eaten; the daily macro card now rings what was
-eaten and shows the rest of the plan beside it ("· N plan"), so an uneaten meal no longer reads as
+eaten and shows the rest of the plan under it ("N plan"), so an uneaten meal no longer reads as
 consumed (audit `docs/product-relaunch/00-current-state.md` §4.5, item 3). The per-slot protein header
 above still counts the slot's whole plan. Past entries were backfilled as eaten.
 

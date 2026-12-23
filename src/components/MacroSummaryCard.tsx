@@ -90,20 +90,26 @@ export function MacroSummaryCard({ consumed, planned, target, isEstimated, onPer
               <span key={consumedValue} className="flip-number">
                 {consumedValue}
               </span>
-              {plannedValue > 0 && (
-                <span className="text-muted-foreground"> · {plannedValue} plan</span>
-              )}
             </p>
           </div>
         </div>
+        {/* Its own full-width line, always present (blank at 0), so a long
+            "N plan" never wraps beside the ring and every tile in a row keeps
+            the same height. */}
+        <p
+          className="ledger mt-1.5 truncate whitespace-nowrap text-left text-[0.7rem] leading-tight text-muted-foreground"
+          aria-hidden={plannedValue > 0 ? undefined : true}>
+          {plannedValue > 0 ? `${plannedValue} plan` : "\u00a0"}
+        </p>
       </div>
     );
   }
 
   return (
     <div className="rounded-lg border border-border bg-card p-3">
-      {/* Under each target: "+N" eaten (the ring and color follow it), then
-          "· N plan" for what is on the day's plan but not marked eaten yet. */}
+      {/* Under each target: "+N" eaten (the ring and color follow it); the
+          tile's last line is "N plan", what is on the day's plan but not
+          marked eaten yet. */}
       <h2 className="mb-2 text-xs font-semibold text-muted-foreground">
         GÜNÜN MAKROLARI
         {isEstimated && (
@@ -129,7 +135,7 @@ export function MacroSummaryCard({ consumed, planned, target, isEstimated, onPer
         </p>
       )}
       <p className="mb-2 text-[0.7rem] text-muted-foreground">
-        +yenen · plandaki (öğünde "Yedim" ile işaretle)
+        +yenen, altında plandaki (öğünde "Yedim" ile işaretle)
       </p>
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-2">{topMetrics.map(renderTile)}</div>

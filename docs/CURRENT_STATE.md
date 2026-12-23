@@ -98,7 +98,7 @@ back button closes edit mode) is being merged and deployed. Next is the owner's 
 
 The owner deploys (`npm run deploy:prod`) and tests on a signed-in phone: the "Yeni sürüm hazır" bar on the
 installed app, an unsaved Kişisel Plan edit surviving an app close, the scope answer reaching a second device,
-"Yedim" on a meal slot (card: "+yenen · N plan") and the Evdekiler tab in the Yemekler sheet. Report any
+"Yedim" on a meal slot (card: "+yenen", "N plan" under it) and the Evdekiler tab in the Yemekler sheet. Report any
 failures as new open items.
 
 ## Constraints and decisions that affect continuation
