@@ -338,6 +338,10 @@ reviewed 2026-10-29 catalog and its equivalence/allergen updates, which a seed u
 seed is only needed for later edits to `data/nutrition.json`.
 **Apply `supabase/30-personal-plan-second-plan.sql` before deploying the two-plans code:** `GET /api/personal-plan`
 selects `second_plan` and `active_plan` and fails on a pre-30 table. The migration is additive and idempotent.
+**Apply `supabase/31-personal-plan-out-of-scope.sql` and `supabase/32-meal-entries-eaten-at.sql` before deploying
+the code that reads them:** `GET /api/personal-plan` selects `out_of_scope` and `GET /api/meal-entries` selects
+`eaten_at`, and both fail on an older table. Both are additive and idempotent; `32` backfills (entries dated
+before that day count as eaten) only in the run that adds the column.
 
 **Refreshing `data/nutrition.json` from USDA** (optional, rarer still):
 

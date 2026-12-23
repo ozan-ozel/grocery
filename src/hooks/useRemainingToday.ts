@@ -82,7 +82,7 @@ export function useRemainingToday(
 
   function logConsumption(foodId: string, grams: number, mealId?: string): LoggedEntry {
     const slot = inferSlot();
-    const id = addItem(slot, foodId, grams, mealId);
+    const id = addItem(slot, foodId, grams, mealId, undefined, true);
     return { id, slot };
   }
 

@@ -9,7 +9,8 @@ export type Change =
   | { kind: "added"; entry: MealEntry }
   // `index` is the entry's position in that date's cache array when it was removed.
   | { kind: "removed"; entry: MealEntry; index: number }
-  | { kind: "quantity"; entry: MealEntry; from: number; to: number };
+  | { kind: "quantity"; entry: MealEntry; from: number; to: number }
+  | { kind: "eaten"; entry: MealEntry; from: string | null; to: string | null };
 
 export type Step = {
   id: number;

@@ -2,7 +2,10 @@ import { AlertTriangle, Check } from "lucide-react";
 import type { MacroTotals } from "@/lib/mealNutrition";
 
 type Props = {
+  // Marked eaten ("Yedim") — drives the ring and the status color.
   consumed: MacroTotals;
+  // On the day's plan but not marked eaten yet; shown beside the eaten figure.
+  planned: MacroTotals;
   target: MacroTotals;
   // True when `target` comes from the example DEFAULT_PROFILE rather than the
   // user's own saved profile — the numbers must not read as personal advice.
@@ -50,7 +53,7 @@ function getMacroStatus(ratio: number) {
   };
 }
 
-export function MacroSummaryCard({ consumed, target, isEstimated, onPersonalize }: Props) {
+export function MacroSummaryCard({ consumed, planned, target, isEstimated, onPersonalize }: Props) {
   const topMetrics: Metric[] = [
     { label: "Kalori", key: "kcal", borderColor: "border-l-blue-500", ringColor: "#3b82f6" },
     { label: "Protein", key: "proteinG", borderColor: "border-l-red-500", ringColor: "#ef4444" },
@@ -64,6 +67,7 @@ export function MacroSummaryCard({ consumed, target, isEstimated, onPersonalize 
   function renderTile({ label, key, borderColor, ringColor }: Metric) {
     const totalValue = Math.round(target[key]);
     const consumedValue = Math.round(consumed[key]);
+    const plannedValue = Math.round(planned[key]);
     // Ring fills as the day's log approaches (and can exceed) the target;
     // target 0 (no profile yet) reads as 0% rather than NaN.
     const ratio = target[key] > 0 ? consumed[key] / target[key] : 0;
@@ -86,6 +90,9 @@ export function MacroSummaryCard({ consumed, target, isEstimated, onPersonalize 
               <span key={consumedValue} className="flip-number">
                 {consumedValue}
               </span>
+              {plannedValue > 0 && (
+                <span className="text-muted-foreground"> · {plannedValue} plan</span>
+              )}
             </p>
           </div>
         </div>
@@ -95,10 +102,10 @@ export function MacroSummaryCard({ consumed, target, isEstimated, onPersonalize 
 
   return (
     <div className="rounded-lg border border-border bg-card p-3">
-      {/* "Plandaki": meal_entries has no planned/eaten flag, so the "+N" under
-          each target is everything on the day's plan, not only what was eaten. */}
+      {/* Under each target: "+N" eaten (the ring and color follow it), then
+          "· N plan" for what is on the day's plan but not marked eaten yet. */}
       <h2 className="mb-2 text-xs font-semibold text-muted-foreground">
-        PLANDAKİ MAKROLAR
+        GÜNÜN MAKROLARI
         {isEstimated && (
           <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-[0.65rem] uppercase tracking-wide text-muted-foreground">
             Örnek hedef
@@ -121,6 +128,9 @@ export function MacroSummaryCard({ consumed, target, isEstimated, onPersonalize 
           )}
         </p>
       )}
+      <p className="mb-2 text-[0.7rem] text-muted-foreground">
+        +yenen · plandaki (öğünde "Yedim" ile işaretle)
+      </p>
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-2">{topMetrics.map(renderTile)}</div>
         <div className="grid grid-cols-3 gap-2">{bottomMetrics.map(renderTile)}</div>

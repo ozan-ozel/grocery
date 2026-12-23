@@ -61,6 +61,7 @@ function toDayPlan(entries: MealEntry[]): DayPlan {
       quantityG: entry.quantityG,
       mealId: entry.mealId ?? undefined,
       batchId: entry.batchId ?? undefined,
+      eatenAt: entry.eatenAt ?? undefined,
     });
   }
   return plan;
@@ -188,6 +189,7 @@ export function useMealPlan(
       position: entry.position,
       mealId: entry.mealId ?? undefined,
       batchId: entry.batchId ?? undefined,
+      eatenAt: entry.eatenAt ?? undefined,
     }).then((saved) => {
       if (!saved) console.warn("[mealPlan] entry created locally but failed to persist:", entry.id);
       else if (entry.batchId) refreshBatchLedger();
@@ -221,6 +223,16 @@ export function useMealPlan(
     });
   }
 
+  function applyEaten(entry: MealEntry, eatenAt: string | null): Promise<void> {
+    setEntriesFor(entry.date, (prev) =>
+      prev.map((e) => (e.id === entry.id ? { ...e, eatenAt } : e))
+    );
+    if (!householdId) return Promise.resolve();
+    return updateMealEntry(entry.id, { eatenAt }).then((saved) => {
+      if (!saved) console.warn("[mealPlan] eaten flag updated locally but failed to persist:", entry.id);
+    });
+  }
+
   // --- recorded mutators ------------------------------------------------------
 
   const nameOf = (foodId: string) => catalog.get(foodId)?.name_tr ?? foodId;
@@ -234,7 +246,9 @@ export function useMealPlan(
     foodId: string,
     quantityG: number,
     mealId?: string,
-    batchId?: string
+    batchId?: string,
+    // A "Yedim" log: the entry is eaten from the start instead of planned.
+    eaten = false
   ): string {
     const id = uid();
     // One past the slot's highest position, read from the live cache: the
@@ -255,6 +269,7 @@ export function useMealPlan(
       position,
       mealId: mealId ?? null,
       batchId: batchId ?? null,
+      eatenAt: eaten ? new Date().toISOString() : null,
     };
     applyAdd(entry);
     record(`${nameOf(foodId)} eklendi`, [{ kind: "added", entry }]);
@@ -304,6 +319,28 @@ export function useMealPlan(
     clearEntries((count) => `Gün temizlendi · ${count} ürün`, () => true);
   }
 
+  // "Yedim" on a meal slot marks every entry in it eaten; tapping again (all
+  // eaten) puts them back to planned. One undo step either way.
+  function setSlotEaten(slot: MealSlot, eaten: boolean) {
+    const now = new Date().toISOString();
+    const targets = currentEntries().filter(
+      (e) => e.slot === slot && (eaten ? e.eatenAt === null : e.eatenAt !== null)
+    );
+    if (targets.length === 0) return;
+    const to = eaten ? now : null;
+    for (const entry of targets) applyEaten(entry, to);
+    const slotLabel = MEAL_SLOTS.find((s) => s.slot === slot)?.label ?? slot;
+    record(
+      eaten ? `${slotLabel} yendi olarak işaretlendi` : `${slotLabel} plana geri alındı`,
+      targets.map((entry): Change => ({ kind: "eaten", entry, from: entry.eatenAt, to }))
+    );
+  }
+
+  function slotEaten(slot: MealSlot): boolean {
+    const items = dayPlan[slot];
+    return items.length > 0 && items.every((item) => item.eatenAt !== undefined);
+  }
+
   // --- undo -------------------------------------------------------------------
 
   function applyInverse(change: Change): Promise<void> {
@@ -314,6 +351,8 @@ export function useMealPlan(
         return applyAdd(change.entry, change.index);
       case "quantity":
         return applyQuantity(change.entry, change.from);
+      case "eaten":
+        return applyEaten(change.entry, change.from);
     }
   }
 
@@ -341,6 +380,15 @@ export function useMealPlan(
     return sumMacros(MEAL_SLOTS.map(({ slot }) => slotNutrition(slot)));
   }
 
+  // The day split by the eaten flag: what was eaten, and what is still only
+  // planned. The two add up to dailyNutrition().
+  function eatenNutrition(eaten: boolean): MacroTotals {
+    const items = MEAL_SLOTS.flatMap(({ slot }) => dayPlan[slot]).filter(
+      (item) => (item.eatenAt !== undefined) === eaten
+    );
+    return calculateItemsNutrition(items, catalog);
+  }
+
   return {
     date,
     dateLabel: defaultTitle(strToDate(date).getTime()),
@@ -360,5 +408,8 @@ export function useMealPlan(
     undoLast,
     slotNutrition,
     dailyNutrition,
+    eatenNutrition,
+    setSlotEaten,
+    slotEaten,
   };
 }
