@@ -43,6 +43,7 @@ import { Button } from "@/components/ui/button";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { setLeaveGuard } from "@/lib/leaveGuard";
 import { useHistoryEntry } from "@/hooks/useHistoryEntry";
+import { clearPlanDraft, readPlanDraft, writePlanDraft } from "@/lib/planDraft";
 import {
   calculateTargets,
   type PersonalProfile,
@@ -287,7 +288,7 @@ export function PersonalPlanView({ userId }: Props) {
   // instead of leaving the app.
   const backEntry = useHistoryEntry(() => {
     if (!dirtyRef.current) {
-      setDraft(null);
+      closeDraft();
       return;
     }
     setPendingLeave({ proceed: () => {}, cancel: () => backEntry.push() });
@@ -297,6 +298,36 @@ export function PersonalPlanView({ userId }: Props) {
     setConfirmingDelete(false);
     setDraft({ body: bodyFrom(profile), scope: outOfScope });
     backEntry.push();
+  }
+
+  // Ends edit mode for good (saved or thrown away): the stored copy goes too.
+  function closeDraft() {
+    setDraft(null);
+    clearPlanDraft(userId);
+  }
+
+  // An edit left open when the app was closed (phones close it without the
+  // beforeunload prompt), offered back once for the plan it belongs to.
+  const [storedDraft, setStoredDraft] = useState(() => readPlanDraft(userId));
+  useEffect(() => setStoredDraft(readPlanDraft(userId)), [userId]);
+  const restorable: ProfileDraft | null =
+    storedDraft && !editing && storedDraft.plan === activePlan
+      ? { body: { ...bodyFrom(profile), ...storedDraft.body }, scope: storedDraft.scope }
+      : null;
+  const offerRestore =
+    restorable !== null && draftDiffers(restorable, profile, outOfScope);
+
+  function resumeStoredDraft() {
+    if (!restorable) return;
+    setConfirmingDelete(false);
+    setStoredDraft(null);
+    setDraft(restorable);
+    backEntry.push();
+  }
+
+  function dropStoredDraft() {
+    setStoredDraft(null);
+    clearPlanDraft(userId);
   }
 
   function setDraftField<K extends keyof PlanBody>(key: K, value: PlanBody[K]) {
@@ -310,7 +341,7 @@ export function PersonalPlanView({ userId }: Props) {
       savePlanBody(draft.body);
       if (draft.scope !== outOfScope) setOutOfScope(draft.scope);
     }
-    setDraft(null);
+    closeDraft();
   }
 
   // Leaves edit mode, then runs `proceed` — now, or after the unsaved-changes
@@ -321,7 +352,7 @@ export function PersonalPlanView({ userId }: Props) {
       setPendingLeave({ proceed: go });
       return;
     }
-    setDraft(null);
+    closeDraft();
     go();
   }
 
@@ -349,6 +380,13 @@ export function PersonalPlanView({ userId }: Props) {
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty]);
+
+  // Keep the open edit on the device while it differs from what is saved.
+  useEffect(() => {
+    if (!draft) return;
+    if (dirty) writePlanDraft(userId, { plan: activePlan, body: draft.body, scope: draft.scope });
+    else clearPlanDraft(userId);
+  }, [draft, dirty, userId, activePlan]);
   const [showSources, setShowSources] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const howDetails = useDetailsTransition<HTMLElement>();
@@ -602,7 +640,7 @@ export function PersonalPlanView({ userId }: Props) {
           onDiscard={() => {
             const { proceed } = pendingLeave;
             setPendingLeave(null);
-            setDraft(null);
+            closeDraft();
             proceed();
           }}
           onCancel={() => {
@@ -659,7 +697,7 @@ export function PersonalPlanView({ userId }: Props) {
             <span className="ml-auto text-xs font-normal text-muted-foreground">
               Düzenleniyor
             </span>
-          ) : (
+          ) : offerRestore ? null : (
             <Button
               type="button"
               variant="outline"
@@ -670,6 +708,35 @@ export function PersonalPlanView({ userId }: Props) {
             </Button>
           )}
         </h2>
+        {offerRestore && (
+          <div
+            role="status"
+            className="mt-3 rounded-lg border border-signal/40 bg-signal/10 p-3">
+            <p className="text-sm font-medium text-foreground">
+              Kaydedilmemiş değişikliklerin var
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Uygulama kapanmadan önce bu planda yaptığın düzenleme kaydedilmemişti.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="flex-1 text-destructive"
+                onClick={dropStoredDraft}>
+                At
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="flex-1"
+                onClick={resumeStoredDraft}>
+                Düzenlemeye devam et
+              </Button>
+            </div>
+          </div>
+        )}
         <div className="mt-3 space-y-2">
           {plans.second ? (
             <>
@@ -905,7 +972,7 @@ export function PersonalPlanView({ userId }: Props) {
               variant="outline"
               className="flex-1"
               onClick={() => {
-                setDraft(null);
+                closeDraft();
                 backEntry.drop();
               }}>
               Vazgeç
