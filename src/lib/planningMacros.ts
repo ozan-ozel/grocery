@@ -7,6 +7,9 @@ export const INCOMPATIBLE_TARGETS_MESSAGE =
 // Select an energy-consistent point inside existing ranges; no new prescription.
 // An impossible intersection returns null instead of inventing grams outside
 // the ranges. 4/4/9 is the planning convention; food calories stay source-based.
+export const INVALID_PROFILE_MESSAGE =
+  "Kişisel Plan'daki yaş, boy veya kilo eksik ya da geçersiz; bu yüzden günlük hedef hesaplanamıyor. Kişisel Plan'da düzeltebilirsin. Yemeklerini kaydetmeye devam edebilirsin.";
+
 export function planningMacros(targets: PersonalTargets): MacroTotals | null {
   const { targetKcal: energy, proteinG: p, fatG: f, carbsG: c } = targets;
   const bands = [p, f, c];

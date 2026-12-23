@@ -46,6 +46,7 @@ import { useHistoryEntry } from "@/hooks/useHistoryEntry";
 import { clearPlanDraft, readPlanDraft, writePlanDraft } from "@/lib/planDraft";
 import {
   calculateTargets,
+  validateProfile,
   type PersonalProfile,
   type PlanBody,
 } from "@/lib/mealPersonalization";
@@ -275,6 +276,9 @@ export function PersonalPlanView({ userId }: Props) {
   const shown: PersonalProfile = draft ? { ...profile, ...draft.body } : profile;
   const shownScope = draft ? draft.scope : outOfScope;
   const shownTargets = draft ? calculateTargets(shown) : targets;
+  // An empty or out-of-range field (a cleared box reads as 0) must not be saved:
+  // targets would vanish and the meal plan would show no macros.
+  const draftErrors = draft ? validateProfile(shown) : [];
   const dirty = draft !== null && draftDiffers(draft, profile, outOfScope);
   // The move (another section, the other plan, the back button) waiting on
   // the "Kaydedilmemiş değişiklikler var" answer. `cancel` runs on
@@ -632,8 +636,13 @@ export function PersonalPlanView({ userId }: Props) {
       {pendingLeave && (
         <UnsavedChangesDialog
           onSave={() => {
-            const { proceed } = pendingLeave;
+            const { proceed, cancel } = pendingLeave;
             setPendingLeave(null);
+            if (draftErrors.length > 0) {
+              // Stay in edit mode; the errors are listed above Kaydet.
+              cancel?.();
+              return;
+            }
             saveDraft();
             proceed();
           }}
@@ -965,6 +974,13 @@ export function PersonalPlanView({ userId }: Props) {
             </div>
           </div>
         </div>
+        {editing && draftErrors.length > 0 && (
+          <ul role="alert" className="mt-3 space-y-0.5 text-xs text-signal">
+            {draftErrors.map(error => (
+              <li key={error}>{error}</li>
+            ))}
+          </ul>
+        )}
         {editing && (
           <div className="mt-3 flex gap-2">
             <Button
@@ -980,6 +996,7 @@ export function PersonalPlanView({ userId }: Props) {
             <Button
               type="button"
               className="flex-1"
+              disabled={draftErrors.length > 0}
               onClick={() => {
                 saveDraft();
                 backEntry.drop();
