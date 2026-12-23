@@ -60,6 +60,8 @@
 
 	For mvp, covered with exclude function. - MISSING
 
+	Using what is at home (DEC-065): "Evdekiler" tab in the Yemekler sheet guesses the pantry from recently checked shopping items and ranks meals by coverage - IN PROGRESS 2026-12-23 on feature/evdekiler (untested), see docs/mvp-scope/food-selection-mvp.md
+
 ## Meal Construction/Prep - SCOPED, see docs/mvp-scope/meal-construction-mvp.md
 
 	Determine how a set of selected foods and portions is translated into constructed meals - MISSING (curated combos cover the meals; portion tiers Küçük/Normal/Büyük + custom multiplier shipped 2026-09-19; authored dry-weight portions lowered and 10 canned + 2 snack meals added 2026-10-29, see docs/mvp-scope/meal-construction-mvp.md)

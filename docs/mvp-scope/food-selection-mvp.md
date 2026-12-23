@@ -10,7 +10,7 @@ exclude function. The MISSING label is not.
 | `DEC-062` | Prioritize candidates by nutrient density | `BLOCKED` | Needs micronutrient-density data |
 | `DEC-063` | Generate substitutions | `BLOCKED` | No substitution mechanism |
 | `DEC-064` | Weight by cost, convenience, culture | `BLOCKED` | No cost or cultural data model |
-| `DEC-065` | Use existing grocery and pantry data | `BLOCKED` | Curriculum-blocked, GAP-D |
+| `DEC-065` | Use existing grocery and pantry data | `IN PROGRESS` | A product decision, not a science gap (`PRACTICAL_TRANSLATION_ANALYSIS.md` §3.3) — see "Evdekiler" below |
 
 ## Evening-meal quantity-aware recommendation (2026-09-16)
 
@@ -32,6 +32,15 @@ tab of `TodayView.tsx`, which has since been retired to `archive/` — see `arch
 the existing `SuggestionCard`/"Listeye ekle"/"Hazırlanıyor"/"Yedim" UI and the existing gram-edit flow
 after logging — no new UI component, no backend/schema change.
 
+## Evdekiler — pantry-aware evening pick (2026-12-23, in progress)
+
+A fourth "Evdekiler" tab in the Yemekler sheet guesses what is at home from the checked items of the active
+list and of lists closed in the last 7 days (exact food identity only), lets the user remove or add foods for
+the day, and ranks ready and saved meals by how many of their foods are covered, with "Eksik: …" for the
+rest. No pantry table or schema: it derives from the shopping-list state. Design:
+`docs/superpowers/specs/2026-12-23-evdekiler-design.md`; plan: `docs/superpowers/plans/2026-12-23-evdekiler.md`.
+Implemented on `feature/evdekiler`, not yet tested in the app.
+
 ## The one work item
 
 `DEC-061` is `PARTIAL` for a single reason: allergen-class enforcement is implemented and
@@ -52,4 +61,4 @@ actually belongs to. Do it once.
 - Nutrient-density ranking, `DEC-062`. Blocked behind the micronutrient data, which is itself V2.
 - Substitutions, `DEC-063`.
 - Cost, convenience and cultural weighting, `DEC-064`. Inventing prices would be fabricated data.
-- Pantry-aware selection, `DEC-065`, and the shopping reconciliation that waits on it.
+- The shopping reconciliation against pantry data, `DEC-072` (the Evdekiler guess above is not reused for it yet).

@@ -89,27 +89,40 @@ export type RecommendInput = {
 
 export const DEFAULT_RECOMMEND_LIMIT = 4;
 
-// For each meal that fits the slot, picks the portion tier whose totals score
-// best (scoreInstance) against the slot budget, then ranks: household
+// The portion tier of one meal whose totals score best (scoreInstance) against
+// the slot budget; null when the meal can't be totalled. No fitsSlot check.
+export function scoreMealForSlot(
+  meal: ScoredMeal,
+  slot: MealSlot,
+  remaining: MacroTotals,
+  filledSlots: ReadonlySet<MealSlot>,
+  catalog: NutritionMap
+): Omit<RecommendedMeal, "meal"> | null {
+  const budget = slotBudget(remaining, slot, filledSlots);
+  let best: Omit<RecommendedMeal, "meal"> | null = null;
+  for (const portion of MEAL_PORTIONS) {
+    const totals = scaledMealTotals(meal, portion.factor, catalog);
+    if (!totals) continue;
+    const score = scoreInstance(totals, budget);
+    if (!best || score < best.score) {
+      best = { portionId: portion.id, factor: portion.factor, totals, score };
+    }
+  }
+  return best;
+}
+
+// For each meal that fits the slot, picks its best portion tier
+// (scoreMealForSlot), then ranks: household
 // preference tier, no soft conflict first, then score. [] when nothing is left
 // in the day's calorie budget.
 export function recommendMeals(input: RecommendInput): RecommendedMeal[] {
   const { meals, slot, remaining, filledSlots, catalog } = input;
   if (remaining.kcal <= 0) return [];
 
-  const budget = slotBudget(remaining, slot, filledSlots);
   const out: RecommendedMeal[] = [];
   for (const meal of meals) {
     if (!fitsSlot(meal, slot)) continue;
-    let best: Omit<RecommendedMeal, "meal"> | null = null;
-    for (const portion of MEAL_PORTIONS) {
-      const totals = scaledMealTotals(meal, portion.factor, catalog);
-      if (!totals) continue;
-      const score = scoreInstance(totals, budget);
-      if (!best || score < best.score) {
-        best = { portionId: portion.id, factor: portion.factor, totals, score };
-      }
-    }
+    const best = scoreMealForSlot(meal, slot, remaining, filledSlots, catalog);
     if (best) out.push({ meal, ...best });
   }
 

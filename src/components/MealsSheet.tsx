@@ -14,15 +14,16 @@ import {
   type NewSavedMeal,
   type SavedMeal,
 } from "@/lib/savedMeals";
-import { uid } from "@/lib/store";
+import { uid, type List } from "@/lib/store";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { SmoothPillTabs } from "@/components/ui/smooth-pill";
 import { LoadingBlock } from "@/components/LoadingBlock";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { MealRow } from "@/components/MealRow";
+import { PantryTab } from "@/components/PantryTab";
 import { SavedMealForm, type SavedMealFormData } from "@/components/SavedMealForm";
 
-type Tab = "mine" | "ready" | "recipes";
+type Tab = "mine" | "ready" | "recipes" | "pantry";
 
 type Props = {
   isOpen: boolean;
@@ -42,6 +43,10 @@ type Props = {
   targetsEstimated: boolean;
   // DEC-012: no target-based "Sana uygun" for a user outside the app's scope.
   hideRecommendations?: boolean;
+  // Evdekiler: the shopping lists the at-home guess is derived from.
+  lists: List[];
+  activeListId: string | null;
+  tenantId: string | null;
   // Yemeklerim. `canSaveMeals` is false until there is a signed-in user.
   canSaveMeals: boolean;
   savedMeals: SavedMeal[];
@@ -83,6 +88,9 @@ function MealsSheetBody({
   filledSlots,
   targetsEstimated,
   hideRecommendations = false,
+  lists,
+  activeListId,
+  tenantId,
   canSaveMeals,
   savedMeals,
   savedLoading,
@@ -126,6 +134,14 @@ function MealsSheetBody({
     () => annotateSavedMeals(savedMeals, exclusions, allergenExclusions, catalog),
     [savedMeals, exclusions, allergenExclusions, catalog]
   );
+
+  const pantryCandidates = useMemo(() => {
+    const byId = new Map(readyMeals.map((meal) => [meal.id, meal]));
+    for (const { scored } of savedEntries) {
+      if (scored) byId.set(scored.id, scored);
+    }
+    return [...byId.values()];
+  }, [readyMeals, savedEntries]);
 
   function add(meal: Meal, factor: number, rememberTier?: PortionId) {
     if (rememberTier) {
@@ -314,6 +330,24 @@ function MealsSheetBody({
           : rows.map((meal) => builtInRow(meal, "all", portion))}
       </>
     );
+  } else if (tab === "pantry") {
+    body = (
+      <PantryTab
+        lists={lists}
+        activeListId={activeListId}
+        tenantId={tenantId}
+        foods={foods}
+        catalog={catalog}
+        exclusions={exclusions}
+        allergenExclusions={allergenExclusions}
+        candidates={pantryCandidates}
+        slot={slot}
+        remaining={remaining}
+        filledSlots={filledSlots}
+        rankByMacros={!hideRecommendations && remaining.kcal > 0}
+        renderRow={(meal, portionId) => builtInRow(meal, "pantry", portionId ?? portion)}
+      />
+    );
   } else {
     const savedRecipes = savedEntries.filter(
       (entry) => entry.scored && recipeSteps(entry.scored).length > 0 && matches(entry.meal.name)
@@ -340,6 +374,7 @@ function MealsSheetBody({
     ...(canSaveMeals ? [{ value: "mine" as const, label: "Yemeklerim" }] : []),
     { value: "ready", label: "Hazır Yemekler" },
     { value: "recipes", label: "Tarifler" },
+    { value: "pantry", label: "Evdekiler" },
   ];
 
   return (
@@ -369,21 +404,25 @@ function MealsSheetBody({
             />
           </div>
 
-          <div className="relative mb-4 shrink-0">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Yemek ara..."
-              value={query}
-              onInput={(event) => setQuery((event.target as HTMLInputElement).value)}
-              autoFocus={autoFocusSearch}
-              className="w-full rounded-lg border border-border bg-background px-9 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-            />
-          </div>
-          <p className="mb-3 shrink-0 text-xs text-muted-foreground">
-            Tahıl ve baklagilleri kuru, etleri çiğ ve kemiksiz tart.
-            Konserve ve hazır ürünlerde etikette belirtilen ağırlığı kullan.
-          </p>
+          {tab !== "pantry" && (
+            <>
+              <div className="relative mb-4 shrink-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Yemek ara..."
+                  value={query}
+                  onInput={(event) => setQuery((event.target as HTMLInputElement).value)}
+                  autoFocus={autoFocusSearch}
+                  className="w-full rounded-lg border border-border bg-background px-9 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                />
+              </div>
+              <p className="mb-3 shrink-0 text-xs text-muted-foreground">
+                Tahıl ve baklagilleri kuru, etleri çiğ ve kemiksiz tart.
+                Konserve ve hazır ürünlerde etikette belirtilen ağırlığı kullan.
+              </p>
+            </>
+          )}
 
           {notice && <p className="mb-2 shrink-0 text-xs text-signal">{notice}</p>}
 

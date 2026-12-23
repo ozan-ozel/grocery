@@ -679,6 +679,8 @@ function AppShell({
               onRemoveShoppingItem={removeItemByName}
               shoppingUndoVisible={!!undo}
               onOpenPersonalPlan={() => selectSection("kisisel")}
+              lists={state.lists}
+              activeListId={active.id}
             />
           </Suspense>
         ) : section === "kisisel" ? (
