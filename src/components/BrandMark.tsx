@@ -17,7 +17,6 @@ export function BootSplash() {
   return (
     <div className="boot-splash" role="status" aria-label="Yükleniyor">
       <BrandMark className="boot-splash__mark" />
-      <span className="boot-splash__name">Market Listem</span>
       <span className="boot-splash__bar" />
     </div>
   );
