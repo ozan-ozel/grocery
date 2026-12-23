@@ -12,7 +12,7 @@
 
 ## Clinical Safety Boundary 
 
-	Add disclaimer - DONE 2026-10-28: self-attestation checkbox withholds targets (DEC-012) + red-flag note (DEC-013), see docs/mvp-scope/life-stage-mvp.md
+	Add disclaimer - DONE 2026-10-28: self-attestation checkbox withholds targets (DEC-012) + red-flag note (DEC-013); saved on the account 2026-12-23 (branch), see docs/mvp-scope/life-stage-mvp.md
 
 ## Body composition
 	

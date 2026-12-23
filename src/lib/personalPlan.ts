@@ -24,7 +24,13 @@ type PersonalPlanRow = {
   // Absent on a row read before supabase/30-personal-plan-second-plan.sql ran.
   second_plan?: SecondPlanWire | null;
   active_plan?: number | null;
+  // Absent on a row read before supabase/31-personal-plan-out-of-scope.sql ran.
+  out_of_scope?: boolean | null;
 };
+
+// The server copy: the plans, and the DEC-012 scope answer (null = never
+// answered on the account).
+export type ServerPersonalPlan = { plans: PersonalPlans; outOfScope: boolean | null };
 
 type SecondPlanWire = {
   name: string;
@@ -105,11 +111,11 @@ function apiUrl(path: string): string {
 // during the request from handing the old user's profile to the new one.
 let inflightFetch: {
   userId: string;
-  promise: Promise<PersonalPlans | null | undefined>;
+  promise: Promise<ServerPersonalPlan | null | undefined>;
 } | null = null;
 
 // null = the server has no row; undefined = the request failed.
-export function fetchPersonalPlan(userId: string): Promise<PersonalPlans | null | undefined> {
+export function fetchPersonalPlan(userId: string): Promise<ServerPersonalPlan | null | undefined> {
   if (inflightFetch?.userId === userId) return inflightFetch.promise;
   const promise = requestPersonalPlan().finally(() => {
     if (inflightFetch?.promise === promise) inflightFetch = null;
@@ -118,7 +124,7 @@ export function fetchPersonalPlan(userId: string): Promise<PersonalPlans | null 
   return promise;
 }
 
-async function requestPersonalPlan(): Promise<PersonalPlans | null | undefined> {
+async function requestPersonalPlan(): Promise<ServerPersonalPlan | null | undefined> {
   try {
     const res = await apiFetch(apiUrl("/api/personal-plan"), {
       method: "GET",
@@ -129,7 +135,11 @@ async function requestPersonalPlan(): Promise<PersonalPlans | null | undefined> 
       return undefined;
     }
     const row = (await res.json()) as PersonalPlanRow | null;
-    return row ? fromRow(row) : null;
+    if (!row) return null;
+    return {
+      plans: fromRow(row),
+      outOfScope: typeof row.out_of_scope === "boolean" ? row.out_of_scope : null,
+    };
   } catch (err) {
     console.warn("[personalPlan] fetch threw:", err);
     return undefined;
@@ -138,10 +148,12 @@ async function requestPersonalPlan(): Promise<PersonalPlans | null | undefined> 
 
 // includeStructure false -> the body leaves out second_plan and active_plan
 // entirely, so the server keeps whatever it has (a device that never loaded the
-// server copy must not delete plan 2).
+// server copy must not delete plan 2). outOfScope undefined leaves the scope
+// answer out the same way.
 export async function savePersonalPlan(
   plans: PersonalPlans,
   includeStructure: boolean,
+  outOfScope?: boolean,
 ): Promise<boolean> {
   const p = plans.primary;
   try {
@@ -165,6 +177,7 @@ export async function savePersonalPlan(
               active_plan: plans.second ? plans.active : 1,
             }
           : {}),
+        ...(outOfScope !== undefined ? { out_of_scope: outOfScope } : {}),
       }),
     });
     if (!res.ok) {

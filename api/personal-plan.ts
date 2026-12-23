@@ -16,7 +16,8 @@
 // one drives the meal plan. Food and allergen exclusions stay top-level and are
 // shared by both plans. PUT writes `second_plan` / `active_plan` only when the
 // body carries them (both together), so an old client that omits them leaves
-// both columns untouched.
+// both columns untouched. `out_of_scope` (DEC-012 self-attestation, null = never
+// answered) follows the same rule: written only when the body carries a boolean.
 //
 // One profile per logged-in user, scoped entirely by the session's userId
 // (never a client-supplied id) — no separate access check needed beyond
@@ -84,6 +85,8 @@ export type PersonalPlanRow = {
   allergen_class_exclusions: AllergenClassExclusionRow[] | null;
   second_plan: SecondPlanRow | null;
   active_plan: 1 | 2;
+  // DEC-012 self-attestation; null = not answered on any device yet (31).
+  out_of_scope: boolean | null;
 };
 
 const PLAN_NAME_MAX = 40;
@@ -94,7 +97,7 @@ const JSON_HEADERS = {
 };
 
 const SELECT_COLS =
-  "user_id,name,equation_sex,age_years,height_cm,weight_kg,activity,goal,waist_cm,excluded_food_ids,food_exclusions,allergen_class_exclusions,second_plan,active_plan";
+  "user_id,name,equation_sex,age_years,height_cm,weight_kg,activity,goal,waist_cm,excluded_food_ids,food_exclusions,allergen_class_exclusions,second_plan,active_plan,out_of_scope";
 
 const VALID_SEX = ["female", "male"];
 const VALID_ACTIVITY = ["sedentary", "light", "moderate", "high", "very_high"];
@@ -261,6 +264,7 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     allergen_class_exclusions?: unknown;
     second_plan?: unknown;
     active_plan?: unknown;
+    out_of_scope?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -339,8 +343,15 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     prefer: "resolution=merge-duplicates,return=representation",
   };
 
+  // Absent (old client) = left out of the payload, so the column keeps its value.
+  if (body.out_of_scope !== undefined && typeof body.out_of_scope !== "boolean") {
+    return json({ error: "expected out_of_scope: boolean" }, 400);
+  }
+  const scope = typeof body.out_of_scope === "boolean" ? { out_of_scope: body.out_of_scope } : {};
+
   const payload = {
     ...(structure ?? {}),
+    ...scope,
     user_id: user.userId,
     name,
     equation_sex: body.equation_sex,
