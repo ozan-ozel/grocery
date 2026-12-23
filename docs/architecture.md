@@ -577,7 +577,7 @@ endpoint, table or persisted key; bulk clear is N parallel `DELETE /api/meal-ent
 day it ran as eaten) splits the day. "Yedim" on a meal slot (`MealContainer`) PATCHes every entry in it to
 eaten, or back to planned when all are eaten — one undo step (`Change` kind `eaten`). "Yedim" on an evening
 suggestion creates its entries already eaten. `MacroSummaryCard` ("GÜNÜN MAKROLARI") rings and colors the
-eaten totals and shows the rest as "· N plan"; the per-slot headers and the remaining budget behind the
+eaten totals and shows the rest as "N plan" on each tile's own last line; the per-slot headers and the remaining budget behind the
 evening suggestions still count the whole plan (`useMealPlan.eatenNutrition(eaten)` vs `dailyNutrition()`).
 
 New entries get `position` = one past the slot's highest position, read from the live cache — the server

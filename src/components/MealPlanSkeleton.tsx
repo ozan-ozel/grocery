@@ -39,6 +39,8 @@ function macroTile(label: string, ringW: string, valW: string) {
           <LoadingBlock className={`mt-1 h-4 rounded ${ringW}`} />
         </div>
       </div>
+      {/* The real tile's "N plan" line (text-[0.7rem] leading-tight ≈ 14px). */}
+      <LoadingBlock className="mt-1.5 h-3.5 w-10 rounded" />
     </div>
   );
 }
@@ -49,7 +51,7 @@ export function MealPlanSkeleton() {
       <div className="rounded-lg border border-border bg-card p-3">
         <h2 className="mb-2 text-xs font-semibold text-muted-foreground">GÜNÜN MAKROLARI</h2>
         <p className="mb-2 text-[0.7rem] text-muted-foreground">
-          +yenen · plandaki (öğünde "Yedim" ile işaretle)
+          +yenen, altında plandaki (öğünde "Yedim" ile işaretle)
         </p>
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
