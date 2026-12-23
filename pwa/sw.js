@@ -11,13 +11,19 @@ const FONT_CACHE = "grocery-fonts-v1";
 const NAVIGATION_TIMEOUT_MS = 4000;
 
 self.addEventListener("install", (event) => {
-  // No skipWaiting: an open page keeps the worker whose cache holds its own
-  // lazy chunks. A page loaded online gets the new HTML regardless.
+  // No skipWaiting here: an open page keeps the worker whose cache holds its
+  // own lazy chunks until the user picks "Yenile" (the message below).
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
       .then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" })))),
   );
+});
+
+// The page's "Yenile" (src/lib/swUpdate.ts): take over now; the page reloads
+// on controllerchange, so it never runs old chunks against the new cache.
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
