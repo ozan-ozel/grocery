@@ -34,7 +34,13 @@ const SYNC_BASE_KEY_PREFIX = "grocery.syncBase.v1:";
 // below can't drift from the hook that writes them.
 export const PERSONAL_PLAN_KEY_V1 = "grocery.personalPlan.v1";
 export const PERSONAL_PLAN_KEY_V2 = "grocery.personalPlan.v2";
-const PERSONAL_PLAN_PREFIXES = [`${PERSONAL_PLAN_KEY_V1}:`, `${PERSONAL_PLAN_KEY_V2}:`];
+// Kişisel Plan's unsaved edit, kept so closing the app does not lose it (src/lib/planDraft.ts).
+export const PERSONAL_PLAN_DRAFT_KEY = "grocery.personalPlanDraft.v1";
+const PERSONAL_PLAN_PREFIXES = [
+  `${PERSONAL_PLAN_KEY_V1}:`,
+  `${PERSONAL_PLAN_KEY_V2}:`,
+  `${PERSONAL_PLAN_DRAFT_KEY}:`,
+];
 
 export type SessionHint = { email: string | null; userId: string };
 

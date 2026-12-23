@@ -192,6 +192,7 @@ several independent layers with different scopes:
 | UI prefs (theme, swipe mode)                   | `grocery.theme.v1`, `grocery.swipeMode.v1`                                             | device            | no                                                   |
 | Onboarding quick-setup seen?                   | `grocery.onboarding.v1:<userId>`                                                        | device             | no                                                    |
 | Personal plan profile (up to two plans) | `grocery.personalPlan.v2:<userId>` (local cache; `v1:<userId>` still written, primary plan only) + Supabase `personal_plan` table | per user | yes, via `api/personal-plan.ts` |
+| Unsaved Kişisel Plan edit | `grocery.personalPlanDraft.v1:<userId>` = `{ plan, body, scope }` (`src/lib/planDraft.ts`) | per user, per browser | no — written while the edit differs from the saved plan, removed on save/discard/sign-out |
 | Out-of-scope self-attestation (DEC-012) | `grocery.scopeAttestation.v1:<userId>` = `"out"` (absent = in scope) | per user, per browser | no — browser only; another device asks again |
 | Boot cache (session hint, active tenant, sync base) | `grocery.session.v1`, `grocery.activeTenant.v1`, `grocery.syncBase.v1:<tenantId>` (`src/lib/bootCache.ts`, alongside the `grocery.state.v1:` mirror) | device | no |
 | Nutrition catalog cache | `grocery.nutrition.v2` (`src/lib/nutrition.ts`): `{ row, ts }` per name, entries expire after 5 min; replaced wholesale by `rememberNutrition` after an upload | device | no (cache of `/api/nutrition`) |
@@ -385,7 +386,7 @@ already returns nothing for an unreachable household; `requireHouseholdAccess` w
 PUT/POST/PATCH/DELETE still check access strictly first. (3) The session hint is an identity hint, never a token,
 and authorizes nothing — every handler still validates the real cookie.
 
-`clearBootCaches` also clears every account's cached personal plan (`grocery.personalPlan.v1:*` / `v2:*`; the key
+`clearBootCaches` also clears every account's cached personal plan and unsaved plan edit (`grocery.personalPlan.v1:*` / `v2:*`, `grocery.personalPlanDraft.v1:*`; the key
 names live in `bootCache.ts`, and the server copy reloads on the next sign-in). It does not clear the older keys
 (`grocery.nutrition.v2`, onboarding, theme/prefs) or the device-only scope attestation
 (`grocery.scopeAttestation.v1:*`, kept so an opt-out from calorie targets is not silently lost); those remain
@@ -476,7 +477,10 @@ in a component draft, with the target summary previewing it, and are saved in on
 Kaydet / Değişiklikleri at / Düzenlemeye dön). Edit mode also pushes a same-URL history entry
 (`src/hooks/useHistoryEntry.ts`), so the phone's back button closes edit mode — asking first when something
 changed — instead of leaving the app; every other way out pops that entry before moving on. A reload or tab
-close with unsaved changes gets the browser's own `beforeunload` prompt (desktop; phones mostly skip it). The "Önerilmesin" exclusions are not part of the lock and still
+close with unsaved changes gets the browser's own `beforeunload` prompt (desktop; phones mostly skip it). Since a
+phone can close the app silently, the open edit is also kept in `grocery.personalPlanDraft.v1:<userId>` while it
+differs from the saved plan; on the next visit to that plan the card offers it back ("Kaydedilmemiş değişikliklerin
+var": **At** / **Düzenlemeye devam et**) in place of **Düzenle**. The "Önerilmesin" exclusions are not part of the lock and still
 save as they change; onboarding still writes through `update()`. It does not write meal plans, shopping lists, or the
 legacy `meal_entries` API. The profile collects weight, height, age, an explicit sex-specific
 equation convention, activity level, goal, and optional waist measurement. Gender identity is not
