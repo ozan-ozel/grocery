@@ -121,11 +121,6 @@
 .boot-splash {
   position: fixed;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.875rem;
   /* White, not the page color: Android draws its own splash first from the
      manifest (the icon's opaque white tile on background_color), and a white
      background there and here makes the tile blend in instead of showing as a
@@ -152,17 +147,32 @@
 :root[data-theme="arduvaz"] .brand-mark__dark {
   display: block !important;
 }
+/* The mark sits at the exact centre at the size Android's own launch splash
+   draws the icon's g (~101 CSS px wide, measured on a phone), so the hand-over
+   from that splash to this one does not jump. Nothing else in the layout may
+   move it: the bar is positioned on its own below. Arduvaz can't match (the
+   system splash is white), so it keeps a smaller mark. */
 .boot-splash__mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 212px;
+  height: 212px;
+  transform: translate(-50%, -50%);
+}
+:root[data-theme="arduvaz"] .boot-splash__mark {
   width: 5.5rem;
   height: 5.5rem;
 }
-.boot-splash__name {
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
+/* Only for a slow start: hidden for the first second, so a normal launch shows
+   just the logo and then the page's own skeleton. */
 .boot-splash__bar {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 8rem);
+  margin-left: -1.75rem;
+  opacity: 0;
+  animation: boot-splash-appear 0.3s ease-out 1s forwards;
   width: 3.5rem;
   height: 3px;
   overflow: hidden;
@@ -177,6 +187,12 @@
   border-radius: 2px;
   background: var(--color-signal);
   animation: boot-splash-slide 1.1s ease-in-out infinite;
+}
+@keyframes boot-splash-appear {
+  to { opacity: 1; }
+}
+:root[data-theme="arduvaz"] .boot-splash__bar {
+  top: calc(50% + 4.25rem);
 }
 @keyframes boot-splash-slide {
   from { transform: translateX(-100%); }
