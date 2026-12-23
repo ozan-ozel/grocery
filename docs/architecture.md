@@ -336,13 +336,12 @@ it was removed as dead code (the old, now-historical `docs/archive/roadmap.md` #
 - **Installable:** `public/manifest.webmanifest` and `public/icons/`.
 - **Logo and boot splash:** a handwritten lowercase g (drawn with ChatGPT, then redrawn in the exact theme colours):
   red on white for the light theme (matching the home-screen icon), blue on slate for Arduvaz. `public/brand/mark-{light,dark}.png` feed `BrandMark`
-  in `src/components/BrandMark.tsx`, whose splash markup is repeated inside `#app` in `index.html` (painted before the
-  script runs, then replaced by `BootSplash`); CSS on `data-theme` picks the image. In the light theme the splash and the
-  manifest's `background_color` are both white, so Android's own launch splash (the icon's opaque white tile on
-  `background_color`) and ours show no square; Arduvaz keeps its page colour. Our splash shows only the mark, at the exact
-  centre and at the size Android draws the icon's g (212 CSS px image, measured on a phone), so the hand-over does not
-  jump; the loading bar is positioned apart from it and fades in only after 1 s (a normal start goes straight to the
-  page skeleton). `mark-light.png` is the 1024 icon resized to 640 px so it stays sharp at that size. The service worker's version hash includes these
+  in `src/components/BrandMark.tsx`; CSS on `data-theme` picks the image. The boot splash (`BootSplash`, repeated inside
+  `#app` in `index.html` so it paints before the script runs) has **no logo**: Android's own launch splash already shows
+  the icon, at a size and position that vary per phone, and a second logo never lined up with it (it visibly jumped).
+  It is a blank screen (white, matching the manifest's `background_color`, so Android's white icon tile shows no
+  square; Arduvaz keeps its page colour) with a centred loading bar that fades in only after 1 s, so a normal start
+  goes straight on to the page skeleton. `mark-light.png` is the 1024 icon resized to 640 px. The service worker's version hash includes these
   files' bytes (`PUBLIC_PRECACHE` in `vite.config.ts`), so redrawing one updates installed phones. The home-screen icons in
   `public/icons/` are a red g on white (it stands out on dark and light wallpapers): Android does not switch a web app's icon by theme. The inline theme script in
   `index.html` applies the saved theme before that first paint; editing it changes the `sha256-` hash the CSP in
