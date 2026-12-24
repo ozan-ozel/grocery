@@ -1,6 +1,6 @@
 # Current State
 
-_Last updated: 2026-12-24._
+_Last updated: 2026-12-25._
 
 This file describes the current project state and how to continue from it. It is not a historical session log,
 architecture document, roadmap, or task archive. The historical record of past sessions is a separate thing:
@@ -8,14 +8,24 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-Relaunch polish is finished and deployed. What remains is the owner's check on a signed-in phone of the features
-that were only verified on a desktop or a local build (Next Step).
+Finish the weight log ("Kilo takibi"): built on `feature/weight-log`, migration 33 applied and a local QATEST
+passed; the commit and the deploy remain.
+The owner's signed-in phone check of earlier features (open item 1) is still pending.
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-24):** `master` = `origin/master` = `2349930`; the working tree only has the
-  usual uncommitted `.serena/project.yml`. Production runs `88bc703` (`/api/keep-alive`); everything after it on
-  `master` is docs only, so all code on `master` is deployed.
+- **Repo (verified with git, 2026-12-25):** branch `feature/weight-log`, HEAD = `master` = `origin/master` =
+  `9d69db0`; the weight-log code and docs are all uncommitted, next to the usual `.serena/project.yml` change
+  (not part of the feature). Production runs `88bc703` (`/api/keep-alive`); everything after it on `master` is
+  docs only, so all code on `master` is deployed.
+- **In progress — weight log:** built; `supabase/33-weight-entries.sql` **applied to Supabase 2026-12-25**; a local
+  live QATEST **passed** (entries, plan sync, a stale profile PUT ignored, plan-2 isolation, deleting plan 2 clears
+  its entries). A final review's fixes followed (a failed entry stays pending per plan and is resent, conditional plan-2
+  sync); those fixes are build-checked but not exercised live. **Not committed,
+  not deployed.** What it does: [`architecture.md`](architecture.md) § Personal meal planning → Weight log; plan:
+  [`2026-12-25-weight-log.md`](superpowers/plans/2026-12-25-weight-log.md). **Migration 33 must be applied in
+  Supabase before this code is deployed** — done for the live database; still true for any other environment,
+  where every profile save returns 502 without it.
 - **Shipped and deployed since 2026-12-23:** plan draft restore, the "Yeni sürüm hazır" update bar, cross-device
   scope attestation, the "Yedim" eaten flag (migrations 31 and 32 applied live), Evdekiler with its slot filter
   and "Listeye ekle" (owner-tested on a phone), splash without logo and with a dark-theme fade, the macro card's
@@ -25,8 +35,8 @@ that were only verified on a desktop or a local build (Next Step).
   violations; an offline reload opens the app's own "Bağlantı yok" screen (signed out, desktop Chromium).
 - **Update bar checked 2026-12-24** on a local production build in Chromium: "Sonra" hides it, "Yenile" reloads
   into the new version, and closing every tab without "Yenile" also activates the new version on the next open.
-- **QA environment:** nothing running; `agent-session down` restored `.vercelignore` on its own (retry after the
-  server stopped).
+- **QA environment:** nothing running; the 2026-12-25 local session was stopped with `agent-session down` and
+  `.vercelignore` is restored (deploy-safe).
 - **Worktree: one exists** — `D:/CodeSpace/grocery.worktrees/simple-test-setup` on `agents/simple-test-setup`
   (`e999c02`), despite the no-worktrees rule. Not created by these sessions; left for the owner to remove.
 - **Other local branches:** many merged branches remain; left untouched. The remote-only
@@ -70,8 +80,9 @@ that were only verified on a desktop or a local build (Next Step).
 
 ## Next Step
 
-The owner tests open item 1 on a signed-in phone (draft restore after an app close, scope on a second device,
-"Yedim" with the card's "+yenen" and "N plan"). Report any failures as new open items.
+Commit and merge `feature/weight-log`, then deploy (`.vercelignore` is already restored). After the deploy,
+check on a phone a plan-2 Kaydet that changes goal and weight together (the conditional plan-2 sync was not
+exercised live). Open item 1 can be tested on a phone any time.
 
 ## Constraints and decisions that affect continuation
 

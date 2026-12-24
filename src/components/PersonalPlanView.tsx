@@ -45,6 +45,13 @@ import { setLeaveGuard } from "@/lib/leaveGuard";
 import { useHistoryEntry } from "@/hooks/useHistoryEntry";
 import { clearPlanDraft, readPlanDraft, writePlanDraft } from "@/lib/planDraft";
 import {
+  clearPlanTwoEntries,
+  localToday,
+  saveWeightEntry,
+  type WeightWriteResult,
+} from "@/lib/weightLog";
+import { WeightLogCard } from "@/components/WeightLogCard";
+import {
   calculateTargets,
   validateProfile,
   type PersonalProfile,
@@ -221,6 +228,13 @@ const REFERRER_EXACT_BADGES: Record<string, Set<string>> = {
 
 type Props = { userId: string | null };
 
+// Past the profile save's 600 ms debounce plus a round trip (see saveDraft).
+const ENTRY_RETRY_DELAY_MS = 1500;
+
+type PendingEntry = Parameters<typeof saveWeightEntry>[0];
+type PlanSlot = PendingEntry["plan"];
+type EntrySlot = { pending: PendingEntry | null; seq: number; timer: number | undefined };
+
 // Kişisel Plan's profile fields are locked until "Düzenle"; edits then sit in
 // a draft until "Kaydet". Locked fields read as values, not as inputs.
 const LOCKED_FIELD_CLASS =
@@ -256,10 +270,21 @@ export function PersonalPlanView({ userId }: Props) {
     activePlan,
     planNames,
     savePlanBody,
+    applyPlanMeasurement,
     switchPlan,
     addSecondPlan,
     removeSecondPlan,
   } = useMealPersonalization(userId);
+  // A Kaydet that changed the weight also logs it; this shows when that write
+  // failed (the profile itself is saved through the usual path).
+  // Plans whose Kaydet entry write failed twice and is waiting for "Tekrar dene".
+  const [entryFailedSlots, setEntryFailedSlots] = useState<readonly PlanSlot[]>([]);
+  const entryWriteFailed = entryFailedSlots.length > 0;
+  // Bumped after that write lands, so the Kilo takibi card reloads its list.
+  const [weightLogVersion, setWeightLogVersion] = useState(0);
+  // "Bu planı sil" empties plan 2's log first; set while that runs / if it failed.
+  const [deletingPlan, setDeletingPlan] = useState(false);
+  const [deletePlanFailed, setDeletePlanFailed] = useState(false);
   // "Bu planı sil" asks for a second tap; the armed state resets after 3 s.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   useEffect(() => {
@@ -344,8 +369,125 @@ export function PersonalPlanView({ userId }: Props) {
     if (draft) {
       savePlanBody(draft.body);
       if (draft.scope !== outOfScope) setOutOfScope(draft.scope);
+      // A changed weight (or a waist changed to a number) is logged for this
+      // plan, dated today, so the series and the plan weight agree.
+      const weightChanged = draft.body.weightKg !== profile.weightKg;
+      const waistChanged =
+        typeof draft.body.waistCm === "number" && draft.body.waistCm !== profile.waistCm;
+      if (userId && (weightChanged || waistChanged)) {
+        sendEntry({
+          plan: activePlan,
+          measuredOn: localToday(),
+          weightKg: draft.body.weightKg,
+          ...(waistChanged ? { waistCm: draft.body.waistCm } : {}),
+        });
+      }
     }
     closeDraft();
+  }
+
+  // The entry write a Kaydet started, kept per plan until it lands. If it never
+  // does, the profile save still goes out, and the server would put the log's
+  // older weight back over the new one; so a failed entry stays pending and is
+  // sent again by the banner's "Tekrar dene" and by the profile banner's retry.
+  // Each plan has its own slot, so a Kaydet on the other plan never drops it.
+  const entrySlotsRef = useRef<Record<PlanSlot, EntrySlot>>({
+    1: { pending: null, seq: 0, timer: undefined },
+    2: { pending: null, seq: 0, timer: undefined },
+  });
+
+  function setEntryFailed(plan: PlanSlot, failed: boolean) {
+    setEntryFailedSlots(current => {
+      const has = current.includes(plan);
+      if (failed === has) return current;
+      return failed ? [...current, plan] : current.filter(p => p !== plan);
+    });
+  }
+
+  // Stops a plan's scheduled retry and makes any in-flight send's result stale.
+  function supersedeEntry(plan: PlanSlot) {
+    const slot = entrySlotsRef.current[plan];
+    window.clearTimeout(slot.timer);
+    slot.timer = undefined;
+    slot.seq++;
+  }
+
+  function sendEntry(input: PendingEntry) {
+    const plan = input.plan;
+    const slot = entrySlotsRef.current[plan];
+    // A later Kaydet for the same day keeps a waist the unsent one carried, so
+    // a weight-only Kaydet doesn't drop a waist change that never landed.
+    const previous = slot.pending;
+    const entry: PendingEntry =
+      previous &&
+      previous.measuredOn === input.measuredOn &&
+      input.waistCm === undefined &&
+      typeof previous.waistCm === "number"
+        ? { ...input, waistCm: previous.waistCm }
+        : input;
+    supersedeEntry(plan);
+    const seq = slot.seq;
+    slot.pending = entry;
+    setEntryFailed(plan, false);
+    const current = () => slot.seq === seq;
+    const landed = (result: WeightWriteResult) => {
+      if (!current()) return;
+      slot.pending = null;
+      applyPlanMeasurement(plan, result.planWeightKg, result.planWaistCm);
+      setWeightLogVersion(n => n + 1);
+    };
+    // The profile save savePlanBody scheduled runs after a debounce, and the
+    // server refuses an entry for a profile or plan 2 it has not stored yet
+    // (first save, a just-added plan 2). So a failure is retried once after
+    // that save has had time to land; only a second failure is shown.
+    saveWeightEntry(entry).then(landed, () => {
+      if (!current()) return;
+      slot.timer = window.setTimeout(() => {
+        slot.timer = undefined;
+        if (!current()) return;
+        saveWeightEntry(entry).then(landed, () => {
+          if (current()) setEntryFailed(plan, true);
+        });
+      }, ENTRY_RETRY_DELAY_MS);
+    });
+  }
+
+  function retryPendingEntries() {
+    for (const plan of [1, 2] as const) {
+      const pending = entrySlotsRef.current[plan].pending;
+      if (pending) sendEntry(pending);
+    }
+  }
+
+  // The profile banner's retry also resends pending entries, so they land
+  // together and the log keeps the weight the profile was saved with.
+  function retryProfileSave() {
+    retrySave();
+    retryPendingEntries();
+  }
+
+  async function deleteSecondPlan() {
+    // A plan-2 entry still waiting must not land after the log is emptied (it
+    // would recreate this log or seed the next plan 2's), so its retry stops
+    // first; the entry itself is dropped only once the plan is really gone.
+    const planTwo = entrySlotsRef.current[2];
+    const hadPending = planTwo.pending !== null;
+    supersedeEntry(2);
+    setDeletingPlan(true);
+    setDeletePlanFailed(false);
+    try {
+      // Emptied first, so a new plan 2 never inherits this one's log.
+      if (userId) await clearPlanTwoEntries();
+      removeSecondPlan();
+      planTwo.pending = null;
+      setEntryFailed(2, false);
+    } catch {
+      setDeletePlanFailed(true);
+      // The plan stays, so its unsent entry stays retryable.
+      if (hadPending) setEntryFailed(2, true);
+    } finally {
+      setDeletingPlan(false);
+    }
   }
 
   // Leaves edit mode, then runs `proceed` — now, or after the unsaved-changes
@@ -675,7 +817,18 @@ export function PersonalPlanView({ userId }: Props) {
       {saveError && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
           Değişiklikler cihazında kaydedildi ama sunucuya kaydedilemedi.{" "}
-          <button type="button" onClick={retrySave} className="underline">
+          <button type="button" onClick={retryProfileSave} className="underline">
+            Tekrar dene
+          </button>
+        </div>
+      )}
+
+      {entryWriteFailed && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
+          Kilo kaydı sunucuya kaydedilemedi.{" "}
+          <button type="button" onClick={retryPendingEntries} className="underline">
             Tekrar dene
           </button>
         </div>
@@ -767,13 +920,14 @@ export function PersonalPlanView({ userId }: Props) {
                 <div>
                   <button
                     type="button"
-                    disabled={editing}
+                    disabled={editing || deletingPlan}
                     className="text-xs text-destructive underline disabled:opacity-50"
                     onClick={() => {
                       if (confirmingDelete) {
                         setConfirmingDelete(false);
-                        removeSecondPlan();
+                        void deleteSecondPlan();
                       } else {
+                        setDeletePlanFailed(false);
                         setConfirmingDelete(true);
                       }
                     }}>
@@ -781,6 +935,11 @@ export function PersonalPlanView({ userId }: Props) {
                       ? "Silmek için tekrar dokun"
                       : "Bu planı sil"}
                   </button>
+                  {deletePlanFailed && (
+                    <p role="alert" className="mt-1 text-xs text-destructive">
+                      Plan silinemedi. Bağlantını kontrol edip tekrar dene.
+                    </p>
+                  )}
                 </div>
               )}
               <p className="text-xs text-muted-foreground">
@@ -1006,6 +1165,17 @@ export function PersonalPlanView({ userId }: Props) {
           </div>
         )}
       </section>
+
+      {userId && !editing && (
+        <WeightLogCard
+          key={`${activePlan}-${weightLogVersion}`}
+          plan={activePlan}
+          planWeightKg={profile.weightKg}
+          onMeasured={(weightKg, waistCm) =>
+            applyPlanMeasurement(activePlan, weightKg, waistCm)
+          }
+        />
+      )}
 
       <section className="rounded-lg border border-border p-3">
         <DropdownChevronButton

@@ -7,6 +7,23 @@ exist."
 That subsystem splits cleanly in two. **Capture** is safe to build now. **Interpretation** is not.
 This MVP is the capture half, and nothing else.
 
+## Status (2026-12-25)
+
+The capture half is built on branch `feature/weight-log`: migration `33` is applied to Supabase (2026-12-25) and a
+local live QATEST passed; it is not committed and not deployed (migration `33` must be applied in any other
+environment before the code is deployed there). `DEC-025`–`DEC-030` stay `BLOCKED`.
+
+- "Kilo takibi" card in Kişisel Plan (hidden while the profile is being edited and when signed out): add an
+  entry (date, weight, optional waist), history sheet with weight and waist charts, edit and delete.
+- One log per named plan, one entry per plan per day. The plan's weight is its latest entry and its waist the
+  latest entry that has one; this wins over a profile save ([architecture.md](../architecture.md) § Personal
+  meal planning).
+- A **Kaydet** that changes the weight (or sets a new waist) also logs today's entry. "Bu planı sil" empties
+  plan 2's log.
+
+Spec and plan: [design](../superpowers/specs/2026-12-25-weight-log-design.md),
+[plan](../superpowers/plans/2026-12-25-weight-log.md).
+
 ## The feature
 
 A measurement log. The user records body measurements over time and sees them plotted. The app stores

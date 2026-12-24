@@ -11,6 +11,15 @@
 //   PATCH  /api/saved-meals?id=<id>    -> SavedMealRow     (replace name/items/steps)
 //   DELETE /api/saved-meals?id=<id>    -> { ok: true }
 //
+// A third resource, the weight log ("Kilo takibi"), is selected the same way by
+// `?_resource=weight-entries` (rewrite /api/weight-entries). One entry per
+// (plan, date); every PUT / DELETE ?id copies the plan's latest values back onto
+// personal_plan (plan 1: columns, plan 2: second_plan):
+//   GET    /api/weight-entries?plan=1|2 -> WeightEntryRow[]    (newest first)
+//   PUT    /api/weight-entries          -> WeightWriteResponse (create/replace)
+//   DELETE /api/weight-entries?id=<id>  -> WeightWriteResponse
+//   DELETE /api/weight-entries?plan=2   -> { ok: true }        (empty plan 2's log)
+//
 // Up to two named plans per user: the top-level columns are plan 1, `second_plan`
 // (jsonb, null = none) holds plan 2's body and `active_plan` (1 | 2) says which
 // one drives the meal plan. Food and allergen exclusions stay top-level and are
@@ -248,6 +257,9 @@ export default withSessionCookies({
     if (url.searchParams.get("_resource") === "saved-meals") {
       return handleSavedMeals(request, user, url);
     }
+    if (url.searchParams.get("_resource") === "weight-entries") {
+      return handleWeightEntries(request, user, url);
+    }
     const method = request.method.toUpperCase();
     if (method === "GET") return handleGet(user);
     if (method === "PUT") return handleWrite(request, user);
@@ -393,6 +405,30 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
   }
   const scope = typeof body.out_of_scope === "boolean" ? { out_of_scope: body.out_of_scope } : {};
 
+  // The weight log wins over the request. The profile is saved local-first as a
+  // whole document after a debounce, so a stale device can send an old weight:
+  // a plan with log entries takes its weight and waist from the log instead.
+  let topValues = { weight_kg: weightKg, waist_cm: waistCm };
+  try {
+    const entries = await restRows<WeightEntryRow>(
+      `${restBase(supabaseUrl)}/weight_entries?select=${WEIGHT_ENTRY_COLS}&user_id=eq.${encodeURIComponent(
+        user.userId
+      )}&order=measured_on.desc`,
+      { headers: userRestHeaders(user) }
+    );
+    topValues = withLogValues(topValues, entries.filter(e => e.plan === 1));
+    if (structure?.second_plan) {
+      structure.second_plan = withLogValues(
+        structure.second_plan,
+        entries.filter(e => e.plan === 2)
+      );
+    }
+  } catch (e) {
+    // Saving without the log could write a stale weight, so the save fails.
+    const reason = e instanceof SupabaseError ? e.message : "request failed";
+    return json({ error: `failed to read weight entries: ${reason}` }, 502);
+  }
+
   const payload = {
     ...(structure ?? {}),
     ...scope,
@@ -401,10 +437,10 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     equation_sex: body.equation_sex,
     age_years: ageYears,
     height_cm: heightCm,
-    weight_kg: weightKg,
+    weight_kg: topValues.weight_kg,
     activity: body.activity,
     goal: body.goal,
-    waist_cm: waistCm,
+    waist_cm: topValues.waist_cm,
     excluded_food_ids: excludedFoodIds,
     food_exclusions: foodExclusions,
     allergen_class_exclusions: allergenClassExclusions,
@@ -610,6 +646,301 @@ async function handleSavedMeals(
     return json({ error: "method not allowed" }, 405);
   } catch (e) {
     return json({ error: `saved meals request failed: ${e}` }, 500);
+  }
+}
+
+// -------- Weight log ("Kilo takibi") -------------------------------------------
+
+export type WeightEntryRow = {
+  id: string;
+  plan: 1 | 2;
+  measured_on: string;
+  weight_kg: number;
+  waist_cm: number | null;
+};
+
+export type WeightWriteResponse = {
+  entries: WeightEntryRow[];
+  plan_weight_kg: number;
+  plan_waist_cm: number | null;
+};
+
+const WEIGHT_ENTRY_COLS = "id,plan,measured_on,weight_kg,waist_cm";
+const MEASURED_ON_MIN = "2000-01-01";
+
+// A real calendar date YYYY-MM-DD, or null. measured_on is the device's local
+// date, so it may be one day ahead of the server's UTC date (Türkiye, UTC+3).
+function parseMeasuredOn(v: unknown, nowUtc: Date): string | null {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const date = new Date(`${v}T00:00:00Z`);
+  // Date rolls 02-30 over into March, so the round trip must give v back.
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== v) return null;
+  const max = new Date(nowUtc.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return v < MEASURED_ON_MIN || v > max ? null : v;
+}
+
+// The values a plan takes from its log: the latest entry's weight, and the waist
+// of the latest entry that has one. Null for an empty log. Any row order.
+function latestPlanValues(
+  rows: WeightEntryRow[]
+): { weight_kg: number; waist_cm: number | null } | null {
+  const sorted = [...rows].sort((a, b) => b.measured_on.localeCompare(a.measured_on));
+  if (sorted.length === 0) return null;
+  return {
+    weight_kg: sorted[0].weight_kg,
+    waist_cm: sorted.find(r => r.waist_cm !== null)?.waist_cm ?? null,
+  };
+}
+
+// A plan's body with the log's values over it. No entries, or no waist in any of
+// them, keeps what the body already has.
+function withLogValues<T extends { weight_kg: number; waist_cm: number | null }>(
+  values: T,
+  rows: WeightEntryRow[]
+): T {
+  const latest = latestPlanValues(rows);
+  if (!latest) return values;
+  return { ...values, weight_kg: latest.weight_kg, waist_cm: latest.waist_cm ?? values.waist_cm };
+}
+
+// PostgREST request that throws on a non-2xx status; the callers turn that into
+// a 502.
+class SupabaseError extends Error {
+  constructor(readonly status: number) {
+    super(`supabase ${status}`);
+  }
+}
+
+async function restRows<T>(target: string, init: RequestInit): Promise<T[]> {
+  const res = await fetch(target, init);
+  if (!res.ok) {
+    // Status and response body only: the request headers carry the caller's token.
+    console.error(`weight entries: supabase ${res.status}`, await res.text());
+    throw new SupabaseError(res.status);
+  }
+  return (await res.json()) as T[];
+}
+
+type PlanValuesRow = Pick<PersonalPlanRow, "weight_kg" | "waist_cm" | "second_plan">;
+
+// Copies the plan's latest log values onto personal_plan and returns the plan's
+// full log with the resulting values. An empty log leaves the plan as it is.
+// The row is read again right before the PATCH, so a profile save that landed
+// since the caller's 409 check is not written over with older values.
+// `checked` (that earlier read) only fills the response if the plan is gone by now.
+async function syncPlanFromEntries(
+  supabaseUrl: string,
+  user: AuthUser,
+  plan: 1 | 2,
+  checked: PlanValuesRow
+): Promise<WeightWriteResponse> {
+  const owner = `user_id=eq.${encodeURIComponent(user.userId)}`;
+  const headers = userRestHeaders(user);
+  const entries = await restRows<WeightEntryRow>(
+    `${restBase(supabaseUrl)}/weight_entries?select=${WEIGHT_ENTRY_COLS}&${owner}&plan=eq.${plan}&order=measured_on.desc`,
+    { headers }
+  );
+  const latest = latestPlanValues(entries);
+  // A log with no waist says nothing about the waist, so it is not sent.
+  const values = latest && {
+    weight_kg: latest.weight_kg,
+    ...(latest.waist_cm === null ? {} : { waist_cm: latest.waist_cm }),
+  };
+  const readPlan = async () => {
+    const [row] = await restRows<PlanValuesRow & { updated_at: string }>(
+      `${restBase(supabaseUrl)}/personal_plan?select=weight_kg,waist_cm,second_plan,updated_at&${owner}`,
+      { headers }
+    );
+    return row;
+  };
+  const patchPlan = (body: Record<string, unknown>, filter = "") =>
+    restRows(`${restBase(supabaseUrl)}/personal_plan?${owner}${filter}&select=user_id`, {
+      method: "PATCH",
+      headers: { ...headers, "content-type": "application/json", prefer: "return=representation" },
+      body: JSON.stringify({ ...body, updated_at: new Date().toISOString() }),
+    });
+
+  let fresh = await readPlan();
+  if (values && fresh && plan === 1) {
+    // Two columns of their own: nothing else in the row is written over.
+    await patchPlan(values);
+  } else if (values && fresh?.second_plan) {
+    // Plan 2 is one jsonb object, so the PATCH writes back every plan-2 field as
+    // read above. It only applies if the row is unchanged since that read (every
+    // write sets updated_at); a profile PUT that landed in between makes it match
+    // no row, and the row is read again. Each try is a fresh read, so nothing
+    // older than the latest save is written back.
+    for (let attempt = 0; attempt < 3 && fresh?.second_plan; attempt++) {
+      const applied = await patchPlan(
+        { second_plan: { ...fresh.second_plan, ...values } },
+        `&updated_at=eq.${encodeURIComponent(fresh.updated_at)}`
+      );
+      if (applied.length > 0) break;
+      fresh = await readPlan();
+    }
+    // Still no match after the tries: the profile PUT that keeps landing takes its
+    // plan-2 weight from the log itself (handleWrite), so the row is not left stale.
+  }
+  const current = plan === 2 ? fresh?.second_plan : fresh;
+
+  const shown = current ?? (plan === 2 ? checked.second_plan! : checked);
+  return {
+    entries,
+    plan_weight_kg: latest?.weight_kg ?? shown.weight_kg,
+    plan_waist_cm: latest?.waist_cm ?? shown.waist_cm,
+  };
+}
+
+async function handleWeightEntries(
+  request: Request,
+  user: AuthUser,
+  url: URL
+): Promise<Response> {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  if (!supabaseUrl) return json({ error: "supabase not configured" }, 500);
+
+  const base = `${restBase(supabaseUrl)}/weight_entries`;
+  const owner = `user_id=eq.${encodeURIComponent(user.userId)}`;
+  const headers = userRestHeaders(user);
+  const writeHeaders = {
+    ...headers,
+    "content-type": "application/json",
+    prefer: "return=representation",
+  };
+  const method = request.method.toUpperCase();
+  const planParam = url.searchParams.get("plan");
+  const id = url.searchParams.get("id")?.trim();
+
+  // The profile row an entry write syncs into, or the 409 that refuses the write.
+  const profileFor = async (plan: 1 | 2): Promise<PlanValuesRow | Response> => {
+    const rows = await restRows<PlanValuesRow>(
+      `${restBase(supabaseUrl)}/personal_plan?select=weight_kg,waist_cm,second_plan&${owner}`,
+      { headers }
+    );
+    if (rows.length === 0) return json({ error: "no profile" }, 409);
+    if (plan === 2 && !rows[0].second_plan) return json({ error: "no second plan" }, 409);
+    return rows[0];
+  };
+
+  try {
+    if (method === "GET") {
+      if (planParam !== "1" && planParam !== "2") return json({ error: "expected ?plan=1|2" }, 400);
+      const rows = await restRows<WeightEntryRow>(
+        `${base}?select=${WEIGHT_ENTRY_COLS}&${owner}&plan=eq.${planParam}&order=measured_on.desc`,
+        { headers }
+      );
+      return json(rows, 200);
+    }
+
+    if (method === "PUT") {
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return json({ error: "invalid json" }, 400);
+      }
+      if (typeof body !== "object" || body === null) return json({ error: "invalid json" }, 400);
+
+      const editId = body.id === undefined ? null : body.id;
+      if (editId !== null && (typeof editId !== "string" || !editId || editId.length > 64)) {
+        return json({ error: "expected id: string (1-64 chars)" }, 400);
+      }
+      const plan = body.plan;
+      if (plan !== 1 && plan !== 2) return json({ error: "expected plan: 1 | 2" }, 400);
+      const measuredOn = parseMeasuredOn(body.measured_on, new Date());
+      if (!measuredOn) {
+        return json({ error: "expected measured_on: YYYY-MM-DD, not in the future" }, 400);
+      }
+      const inRange = (v: unknown, [min, max]: readonly [number, number]): v is number =>
+        typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+      const weight = body.weight_kg;
+      if (!inRange(weight, PROFILE_RANGES.weight_kg)) {
+        const [min, max] = PROFILE_RANGES.weight_kg;
+        return json({ error: `weight_kg must be a number between ${min} and ${max}` }, 400);
+      }
+      // Absent = keep the existing row's waist; null = clear it.
+      const waist = body.waist_cm;
+      if (waist !== undefined && waist !== null && !inRange(waist, PROFILE_RANGES.waist_cm)) {
+        const [min, max] = PROFILE_RANGES.waist_cm;
+        return json({ error: `waist_cm must be a number between ${min} and ${max}, or null` }, 400);
+      }
+
+      const profile = await profileFor(plan);
+      if (profile instanceof Response) return profile;
+
+      // The row already on this date, if any: one entry per (plan, date).
+      const [onDate] = await restRows<{ id: string }>(
+        `${base}?select=id&${owner}&plan=eq.${plan}&measured_on=eq.${measuredOn}`,
+        { headers }
+      );
+      let targetId: string | undefined = onDate?.id;
+      if (editId !== null) {
+        const [edited] = await restRows<{ plan: 1 | 2 }>(
+          `${base}?select=plan&${owner}&id=eq.${encodeURIComponent(editId)}`,
+          { headers }
+        );
+        if (!edited) return json({ error: "not found" }, 404);
+        // An entry never moves to the other plan.
+        if (edited.plan !== plan) return json({ error: "plan does not match the entry" }, 400);
+        // Moved onto a taken date: the edited entry replaces that one.
+        if (onDate && onDate.id !== editId) {
+          await restRows(`${base}?id=eq.${encodeURIComponent(onDate.id)}&${owner}&select=id`, {
+            method: "DELETE",
+            headers: writeHeaders,
+          });
+        }
+        targetId = editId;
+      }
+
+      const fields = {
+        measured_on: measuredOn,
+        weight_kg: weight,
+        ...(waist === undefined ? {} : { waist_cm: waist }),
+      };
+      if (targetId) {
+        await restRows(`${base}?id=eq.${encodeURIComponent(targetId)}&${owner}&select=id`, {
+          method: "PATCH",
+          headers: writeHeaders,
+          body: JSON.stringify({ ...fields, updated_at: new Date().toISOString() }),
+        });
+      } else {
+        await restRows(`${base}?select=id`, {
+          method: "POST",
+          headers: writeHeaders,
+          body: JSON.stringify({ id: crypto.randomUUID(), user_id: user.userId, plan, ...fields }),
+        });
+      }
+      return json(await syncPlanFromEntries(supabaseUrl, user, plan, profile), 200);
+    }
+
+    if (method === "DELETE") {
+      if (id) {
+        const [entry] = await restRows<{ plan: 1 | 2 }>(
+          `${base}?select=plan&${owner}&id=eq.${encodeURIComponent(id)}`,
+          { headers }
+        );
+        if (!entry) return json({ error: "not found" }, 404);
+        const profile = await profileFor(entry.plan);
+        if (profile instanceof Response) return profile;
+        await restRows(`${base}?id=eq.${encodeURIComponent(id)}&${owner}&select=id`, {
+          method: "DELETE",
+          headers: writeHeaders,
+        });
+        return json(await syncPlanFromEntries(supabaseUrl, user, entry.plan, profile), 200);
+      }
+      // Only plan 2's log can be emptied: it goes away with the plan.
+      if (planParam !== "2") return json({ error: "expected ?id=<id> or ?plan=2" }, 400);
+      await restRows(`${base}?${owner}&plan=eq.2&select=id`, {
+        method: "DELETE",
+        headers: writeHeaders,
+      });
+      return json({ ok: true }, 200);
+    }
+
+    return json({ error: "method not allowed" }, 405);
+  } catch (e) {
+    if (e instanceof SupabaseError) return json({ error: e.message }, 502);
+    return json({ error: `weight entries request failed: ${e}` }, 500);
   }
 }
 

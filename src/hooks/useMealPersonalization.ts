@@ -387,6 +387,23 @@ export function useMealPersonalization(userId: string | null) {
     );
   }
 
+  // A weight log write returns the plan's new weight and waist. The server has
+  // already stored them, so this updates the store and the device cache only and
+  // schedules no profile save.
+  function applyPlanMeasurement(slot: PlanSlot, weightKg: number, waistCm: number | null) {
+    const current = getEntry(userId).plans;
+    // Without this account's plans on the device there is no body to update, and
+    // caching the default one would pass it off as the user's.
+    if (current === DEFAULT_PLANS) return;
+    const body = slot === 2 ? current.second : current.primary;
+    if (!body) return;
+    const next = { ...body, weightKg, ...(waistCm === null ? {} : { waistCm }) };
+    setEntry(userId, {
+      plans: slot === 2 ? { ...current, second: next } : { ...current, primary: next },
+    });
+    persist(userId);
+  }
+
   function switchPlan(slot: PlanSlot) {
     mutate(userId, current => switchPlanTo(current, slot), true);
   }
@@ -429,6 +446,7 @@ export function useMealPersonalization(userId: string | null) {
       string | null,
     ],
     savePlanBody,
+    applyPlanMeasurement,
     switchPlan,
     addSecondPlan,
     removeSecondPlan,
