@@ -91,6 +91,35 @@ export type PersonalPlanRow = {
 
 const PLAN_NAME_MAX = 40;
 
+// The ranges validateProfile (src/lib/mealPersonalization.ts) enforces before
+// Kaydet; repeated here because this file does not import from src/ (separate
+// build target). Keep the two in sync. Out-of-range numbers are rejected, not
+// clamped: a weight of 0 once reached the database because only the type was
+// checked, and calculateTargets then returned nothing.
+const PROFILE_RANGES = {
+  age_years: [18, 100],
+  height_cm: [120, 230],
+  weight_kg: [35, 300],
+  waist_cm: [40, 250],
+} as const;
+
+// The first field outside its range, or null when all are in range. waist_cm
+// null means "not given" and is fine.
+function outOfRange(values: {
+  age_years: number;
+  height_cm: number;
+  weight_kg: number;
+  waist_cm: number | null;
+}): string | null {
+  for (const key of Object.keys(PROFILE_RANGES) as (keyof typeof PROFILE_RANGES)[]) {
+    const value = values[key];
+    if (value === null) continue;
+    const [min, max] = PROFILE_RANGES[key];
+    if (value < min || value > max) return `${key} must be between ${min} and ${max}`;
+  }
+  return null;
+}
+
 const JSON_HEADERS = {
   "content-type": "application/json",
   "cache-control": "no-store",
@@ -188,6 +217,9 @@ function parseSecondPlan(value: unknown): SecondPlanRow | null | "invalid" {
   if (age === null || height === null || weight === null) return "invalid";
   const waist = p.waist_cm === undefined || p.waist_cm === null ? null : n(p.waist_cm);
   if (p.waist_cm !== undefined && p.waist_cm !== null && waist === null) return "invalid";
+  if (outOfRange({ age_years: age, height_cm: height, weight_kg: weight, waist_cm: waist })) {
+    return "invalid";
+  }
   return {
     name,
     equation_sex: p.equation_sex,
@@ -292,6 +324,16 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     return json({ error: "age_years, height_cm, weight_kg must be numbers" }, 400);
   }
   const waistCm = body.waist_cm === undefined || body.waist_cm === null ? null : num(body.waist_cm);
+  if (body.waist_cm !== undefined && body.waist_cm !== null && waistCm === null) {
+    return json({ error: "waist_cm must be a number or null" }, 400);
+  }
+  const rangeError = outOfRange({
+    age_years: ageYears,
+    height_cm: heightCm,
+    weight_kg: weightKg,
+    waist_cm: waistCm,
+  });
+  if (rangeError) return json({ error: rangeError }, 400);
   // food_exclusions is the sole source of truth going forward (Phase 9 §20
   // Milestone 1); excluded_food_ids is derived from it purely as a
   // read-only historical mirror, not written from client input anymore.
@@ -327,7 +369,9 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
   let structure: { second_plan: SecondPlanRow | null; active_plan: 1 | 2 } | null = null;
   if (hasSecond && hasActive) {
     const secondPlan = parseSecondPlan(body.second_plan);
-    if (secondPlan === "invalid") return json({ error: "invalid second_plan" }, 400);
+    if (secondPlan === "invalid") {
+      return json({ error: "invalid second_plan (missing field or a number out of range)" }, 400);
+    }
     if (body.active_plan !== 1 && body.active_plan !== 2) {
       return json({ error: "expected active_plan: 1 | 2" }, 400);
     }

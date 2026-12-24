@@ -483,7 +483,9 @@ Plan the profile card is locked until **Düzenle**: edits (plan name, profile fi
 in a component draft, with the target summary previewing it, and are saved in one go by **Kaydet**
 (`savePlanBody`) or dropped by **Vazgeç**. **Kaydet** is disabled while `validateProfile` reports an error (a cleared
 number box reads as 0), with the errors listed above it; without valid age/height/weight the meal plan shows
-`INVALID_PROFILE_MESSAGE` instead of the macro card. Leaving with unsaved changes — another bottom-nav section (App's
+`INVALID_PROFILE_MESSAGE` instead of the macro card. `api/personal-plan.ts` enforces the same ranges on PUT
+(`PROFILE_RANGES`, a copy of `validateProfile`'s — keep them in sync) for plan 1 and `second_plan`, answering 400
+rather than clamping; the client keeps the change locally and shows its "sunucuya kaydedilemedi" note. Leaving with unsaved changes — another bottom-nav section (App's
 `selectSection` goes through `src/lib/leaveGuard.ts`) or the other plan — asks first (`UnsavedChangesDialog`:
 Kaydet / Değişiklikleri at / Düzenlemeye dön). Edit mode also pushes a same-URL history entry
 (`src/hooks/useHistoryEntry.ts`), so the phone's back button closes edit mode — asking first when something
