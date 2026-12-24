@@ -124,13 +124,21 @@
   /* White, not the page color: Android draws its own splash first from the
      manifest (the icon's opaque white tile on background_color), and a white
      background there and here makes the tile blend in instead of showing as a
-     square. The dark theme keeps its page color. */
+     square. The dark theme ends on its page color (below). */
   background: #ffffff;
   color: var(--color-foreground);
   font-family: var(--font-sans);
 }
+/* Android's own launch splash is always white (manifest background_color), so
+   a dark splash straight after it flashed. Arduvaz starts white and fades to
+   its page color instead. BootSplash keeps every later copy of the splash on
+   the first copy's clock, so a re-rendered splash does not start white again. */
 :root[data-theme="arduvaz"] .boot-splash {
   background: var(--color-background);
+  animation: boot-splash-dusk 0.6s ease-in-out both;
+}
+@keyframes boot-splash-dusk {
+  from { background: #ffffff; }
 }
 .brand-mark {
   display: inline-block;
