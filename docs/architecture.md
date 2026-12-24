@@ -340,7 +340,8 @@ it was removed as dead code (the old, now-historical `docs/archive/roadmap.md` #
   `#app` in `index.html` so it paints before the script runs) has **no logo**: Android's own launch splash already shows
   the icon, at a size and position that vary per phone, and a second logo never lined up with it (it visibly jumped).
   It is a blank screen (white, matching the manifest's `background_color`, so Android's white icon tile shows no
-  square; Arduvaz keeps its page colour) with a centred loading bar that fades in only after 1 s, so a normal start
+  square; Arduvaz starts white too and fades to its page colour over 0.6 s, `boot-splash-dusk`, with each later
+  `BootSplash` put on the static copy's animation clock so a re-render does not start white again) with a centred loading bar that fades in only after 1 s, so a normal start
   goes straight on to the page skeleton. `mark-light.png` is the 1024 icon resized to 640 px. The service worker's version hash includes these
   files' bytes (`PUBLIC_PRECACHE` in `vite.config.ts`), so redrawing one updates installed phones. The home-screen icons in
   `public/icons/` are a red g on white (it stands out on dark and light wallpapers): Android does not switch a web app's icon by theme. The inline theme script in
