@@ -1,6 +1,6 @@
 # Current State
 
-_Last updated: 2026-12-22._
+_Last updated: 2026-12-24._
 
 This file describes the current project state and how to continue from it. It is not a historical session log,
 architecture document, roadmap, or task archive. The historical record of past sessions is a separate thing:
@@ -38,11 +38,11 @@ back button closes edit mode) is being merged and deployed. Next is the owner's 
   polish batch (`75abe85`); MOBILEUP/MOBILEDOWN docs (`3d0dc77`); DEC-033 protein-target consumer (`a1aad83`..`d77c0ef`).
 - **Deploy state:** `GET /api/keep-alive` and the bottom of Settings show the live commit. Deploys are manual
   (see [`operations.md`](operations.md)).
+- **Supabase keep-alive works:** all three cron runs of 2026-12-23/24 reached Supabase with 200 (edge logs, 11:42,
+  19:12 and 03:15 UTC), so the project stays awake.
 
 ## Open items
 
-0. **Supabase keep-alive: first cron run unconfirmed.** Deployed to production on 2026-12-14; `/api/keep-alive`
-   answered `{"ok":true}` there. No scheduled run (03, 11, 19 UTC) has been seen yet in Vercel's cron logs.
 0b. **Session refresh deployed 2026-12-14, not yet seen live.** The server now refreshes an expired access token
    (`withSessionCookies` in `lib/auth.ts`) and `src/lib/apiFetch.ts` retries once after a 401. Confirm by staying
    signed in past the 1-hour token expiry; also check sign-out and account deletion.
