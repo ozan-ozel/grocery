@@ -298,7 +298,10 @@ their own: `/api/saved-meals` is a `vercel.json` rewrite onto `api/personal-plan
 cron entry, anywhere within the hour). The route needs no session and no env var beyond `SUPABASE_URL` /
 `SUPABASE_ANON_KEY`; it reads one `nutrition` row and returns `{ ok: true, commit }`. Crons call the **production**
 deployment only, so they start with the next `deploy:prod`. Supabase does not guarantee that any amount of
-traffic prevents a pause; if the warning email arrives anyway, check the cron runs and their logs in Vercel.
+traffic prevents a pause; if the warning email arrives anyway, check that the cron runs arrive. Vercel Hobby
+keeps runtime logs for about an hour only, so look in Supabase instead: Logs → Edge Logs, last 24 hours, search
+`nutrition`, and open entries whose `search` is `?select=name_tr&limit=1` (one per cron run, usually 10–45 minutes
+after the scheduled hour). Verified working 2026-12-24.
 A new endpoint therefore needs an existing function to absorb it, or one of the above to give way. The function
 inventory is in [architecture.md](architecture.md) § API surface.
 
