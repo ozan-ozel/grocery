@@ -8,95 +8,70 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-Relaunch polish, deployed to production at the owner's request. The 2026-12-22 batch (`fa39c6b`: splash logo,
-decimal-comma input, lighter Arduvaz theme with a theme-coloured active-tab ring, Kişisel Plan edit lock) is
-live; the follow-up on `fix/personal-plan-sign-out-and-back-guard` (personal-plan caches cleared on sign-out,
-back button closes edit mode) is being merged and deployed. Next is the owner's check of production.
+Relaunch polish is finished and deployed. What remains is the owner's check on a signed-in phone of the features
+that were only verified on a desktop or a local build (Next Step).
 
 ## Current State
 
-- **Repo (verified with git):** `master` and `origin/master` were at `ac941ba` (live) before 2026-12-23's six
-  stacked branches were merged on top and pushed: `fix/agent-session-ignore-retry`, `feature/plan-draft-restore`,
-  `feature/sw-update-bar`, `feature/scope-attestation-sync`, `feature/meal-eaten-flag`, `feature/evdekiler`.
-  **Not deployed yet**; migrations 31 and 32 are already applied to the live database, so the deploy is unblocked.
-- **Catalog polish (earlier, shipped):**
-  - **Code:** the catalog code was written by a Codex session and reviewed here. `npm run build` passes.
-  - **Data:** `supabase/29-nutrition-catalog-polish.sql` is applied live (103 rows, 98 active, 35 with
-    allergen mappings). `data/ready-meals.json` has dry-weight portions and new canned and snack meals.
-  - **Planning macros:** `src/lib/planningMacros.ts` replaces the range midpoints.
-  - **Docs:** the docs and the roadmap/mvp-scope/DEC trio (DEC-056/061/066) are updated.
-  - Evidence: [10-29-02](session-checkpoints/2026-10-29-02-catalog-portions-polish.md). Data decisions:
-    [`data/catalog-review-2026-10-29.md`](../data/catalog-review-2026-10-29.md).
-- **QA environment:** the local server and the ngrok tunnel were stopped (MOBILEDOWN). `agent-session down`
-  failed to restore `.vercelignore` again; it was restored by hand and has no git diff.
-- **Other local branches:** left untouched. The remote-only `origin/docs/organize-roadmap-mvp-files` branch
-  remains unexamined.
+- **Repo (verified with git, 2026-12-24):** `master` = `origin/master` = `2349930`; the working tree only has the
+  usual uncommitted `.serena/project.yml`. Production runs `88bc703` (`/api/keep-alive`); everything after it on
+  `master` is docs only, so all code on `master` is deployed.
+- **Shipped and deployed since 2026-12-23:** plan draft restore, the "Yeni sürüm hazır" update bar, cross-device
+  scope attestation, the "Yedim" eaten flag (migrations 31 and 32 applied live), Evdekiler with its slot filter
+  and "Listeye ekle" (owner-tested on a phone), splash without logo and with a dark-theme fade, the macro card's
+  "N plan" line, server-side profile range checks in `api/personal-plan.ts`.
+- **Verified on production 2026-12-24:** the keep-alive cron reaches Supabase three times a day (edge logs; how to
+  check: [`operations.md`](operations.md) § Deployment), and `/sw.js` registers under the enforcing CSP with no
+  violations; an offline reload opens the app's own "Bağlantı yok" screen (signed out, desktop Chromium).
+- **Update bar checked 2026-12-24** on a local production build in Chromium: "Sonra" hides it, "Yenile" reloads
+  into the new version, and closing every tab without "Yenile" also activates the new version on the next open.
+- **QA environment:** nothing running; `agent-session down` restored `.vercelignore` on its own (retry after the
+  server stopped).
 - **Worktree: one exists** — `D:/CodeSpace/grocery.worktrees/simple-test-setup` on `agents/simple-test-setup`
   (`e999c02`), despite the no-worktrees rule. Not created by these sessions; left for the owner to remove.
-- **Recently shipped to `master` (all pushed):** meal-plan active-plan label (`51901d9`); two personal plans
-  (`0be9efc`); white home-screen icon (`140d1aa`); rename/sources/safety (`1ebe9b4`); relaunch audit (`d2adb35`); SN4 book citation in Kişisel Plan sources (`6e65f11`); meal-plan UI
-  polish batch (`75abe85`); MOBILEUP/MOBILEDOWN docs (`3d0dc77`); DEC-033 protein-target consumer (`a1aad83`..`d77c0ef`).
-- **Deploy state:** `GET /api/keep-alive` and the bottom of Settings show the live commit. Deploys are manual
-  (see [`operations.md`](operations.md)).
-- **Supabase keep-alive works:** all three cron runs of 2026-12-23/24 reached Supabase with 200 (edge logs, 11:42,
-  19:12 and 03:15 UTC), so the project stays awake.
-- **CSP and the service worker work on production** (checked 2026-12-24, signed out, desktop Chromium): `/sw.js`
-  registers and activates under the enforcing CSP, no violations, and an offline reload opens the app's own
-  "Bağlantı yok" screen from the cache. Not tried on a phone.
+- **Other local branches:** many merged branches remain; left untouched. The remote-only
+  `origin/docs/organize-roadmap-mvp-files` branch remains unexamined.
+- **Catalog data (shipped earlier):** `supabase/29-nutrition-catalog-polish.sql` is live (103 rows, 98 active, 35
+  with allergen mappings); planning macros come from `src/lib/planningMacros.ts`. Evidence:
+  [10-29-02](session-checkpoints/2026-10-29-02-catalog-portions-polish.md); data decisions:
+  [`data/catalog-review-2026-10-29.md`](../data/catalog-review-2026-10-29.md).
 
 ## Open items
 
-0b. **Session refresh deployed 2026-12-14, not yet seen live.** The server now refreshes an expired access token
+1. **Untested with a signed-in session (deployed):** an unsaved Kişisel Plan edit surviving an app close, the
+   scope answer reaching a second device, and "Yedim" on a meal slot (126 past entries were backfilled as eaten).
+   The Kişisel Plan back guard was checked only with Chrome's back button, not a phone's hardware button.
+2. **Session refresh deployed 2026-12-14, not yet seen live.** The server refreshes an expired access token
    (`withSessionCookies` in `lib/auth.ts`) and `src/lib/apiFetch.ts` retries once after a 401. Confirm by staying
    signed in past the 1-hour token expiry; also check sign-out and account deletion.
-0d. **Multi-item voice entry deployed 2026-12-21, not yet tried with real phone dictation.** "artı" / "+" / comma
-   split the "Ürün ekle" line (`src/lib/entryParser.ts`). Check how Android and iPhone actually write "artı".
-0e. **PWA and offline shopping list: tested only against a fake local backend.** Still to try on real phones:
-   Add to Home Screen, Google sign-in inside the installed iPhone app, and an offline edit in a shop. Rules:
-   [`architecture.md`](architecture.md) § Offline & PWA.
-0f. **Two personal plans: shipped 2026-12-22, migration 30 applied.** QATEST on local dev passed (add, rename,
-   switch, reload, old-client PUT keeps plan 2, delete). Yemek Planı shows "Plan: <name>" whenever two plans
-   exist, also when the active plan has no feasible auto target.
-0h. **Kişisel Plan edit lock: profile edits save only on Kaydet.** Onboarding and the "Önerilmesin" exclusions
-   still save as they change. The back button closes edit mode and asks first when something changed (checked
-   in Chrome with the browser's back, not on a phone's hardware button); closing the app on a phone no longer
-   loses an unsaved draft: it is kept on the device and offered back on the next visit (on `master`,
-   not deployed or tried on a phone yet). A waiting service worker now shows a "Yeni sürüm hazır" bar
-   (`feature/sw-update-bar`; checked in Chrome with a local build).
-0g. **Cached personal plans are cleared on sign-out** by `clearBootCaches` (checked: 2 keys before sign-out, 0
-   after, the plan reloaded from the server on sign-in). The scope attestation stays on the device.
-1. **Catalog polish + account-isolation fix: owner production test pending.** Isolation-fix gaps from its QA: "Bitir" onboarding submission, concurrent switching in another tab, mobile and
-   production were not tested ([10-29-01](session-checkpoints/2026-10-29-01-qatest-account-isolation.md)).
-   Cross-device scope attestation: on `master`, not deployed (migration 31 applied to the
-   live database 2026-12-23; untested with a signed-in session).
-2. **Catalog data follow-ups** (from the review): baldo brand record, eski kaşar and karabuğday ekmeği labels
-   are unverified. Tomato-sauce sardines and canned corn are not seeded without a Turkish primary label.
-   DEC-061 allergen coverage stays `PARTIAL` (35/103).
-3. **Owner decisions awaiting approval from the audit** (`docs/product-relaunch/00-current-state.md`):
-   - PAL re-anchoring.
-   - An eaten flag on `meal_entries`: on `master`, not deployed (migration 32 applied to the
-     live database 2026-12-23: 126 past entries backfilled as eaten; untested with a signed-in session). Owner choices: card shows eaten + planned, "Yedim" per
-     meal slot, entries before the migration day count as eaten.
-   - The owner's profile (age 25, male equation) used in the audit is unconfirmed.
-   - The macro-consistency item (default macro grams summing to ~2740 kcal against 2470) is now handled in the
-     Meal Plan by `planningMacros`. Whether the audit item is closed is the owner's call.
-4. **Ignore restoration: fixed, not yet seen in a real failure.** The locking process was the running `vercel dev` (`File.Replace`:
-   file in use, reproduced 2026-12-23). `down` now retries the restore after stopping the server
-   (on `master`); the retry was checked with a simulated lock.
-5. **Schema is not reproducible from the repo:** there is no `CREATE TABLE` for `nutrition`; closing this needs a
+3. **Multi-item voice entry (deployed 2026-12-21) not tried with real phone dictation.** "artı" / "+" / comma split
+   the "Ürün ekle" line (`src/lib/entryParser.ts`). Check how Android and iPhone actually write "artı".
+4. **PWA on real phones:** Add to Home Screen, Google sign-in inside the installed iPhone app, and an offline edit
+   in a shop were tested only against a fake local backend. Rules: [`architecture.md`](architecture.md) § Offline
+   & PWA.
+5. **Account-isolation fix: gaps from its QA** — "Bitir" onboarding submission, concurrent switching in another
+   tab, mobile and production were not tested
+   ([10-29-01](session-checkpoints/2026-10-29-01-qatest-account-isolation.md)).
+6. **Catalog data follow-ups** (from the review): baldo brand record, eski kaşar and karabuğday ekmeği labels are
+   unverified. Tomato-sauce sardines and canned corn are not seeded without a Turkish primary label. DEC-061
+   allergen coverage stays `PARTIAL` (35/103).
+7. **Owner decisions from the audit** (`docs/product-relaunch/00-current-state.md`): PAL re-anchoring; the owner's
+   profile used in the audit (age 25, male equation) is unconfirmed; whether the macro-consistency item (handled
+   in the Meal Plan by `planningMacros`) is closed.
+8. **Schema is not reproducible from the repo:** there is no `CREATE TABLE` for `nutrition`; closing this needs a
    schema-only dump of the live table from the developer. See [`architecture.md`](architecture.md) (Persistence &
    schema map).
-6. **Meal-plan entries saved before 2026-09-21 may reorder on reload** (shared `position`; no backfill). Source:
+9. **Meal-plan entries saved before 2026-09-21 may reorder on reload** (shared `position`; no backfill). Source:
    checkpoint [09-21-01](session-checkpoints/2026-09-21-01-meal-plan-cards-clear-undo.md).
-7. **Stale pointers in historical records, left alone on purpose** (old `SESSION_FOLLOWUP.md` name, retired
-   architecture headings); they are snapshots.
+10. **Stale pointers in historical records, left alone on purpose** (old `SESSION_FOLLOWUP.md` name, retired
+    architecture headings); they are snapshots.
+11. **Unrecognised `interest-cohort` in the Permissions-Policy header** (`vercel.json`) logs a console warning on
+    production; harmless, removable in one line with the next deploy.
 
 ## Next Step
 
-Everything on `master` is deployed. The owner tests on a signed-in phone: the "Yeni sürüm hazır" bar on the
-installed app, an unsaved Kişisel Plan edit surviving an app close, the scope answer reaching a second device,
-and "Yedim" on a meal slot (card: "+yenen", "N plan" under it); Evdekiler is tested (2026-12-24). Report any
-failures as new open items.
+The owner tests open item 1 on a signed-in phone (draft restore after an app close, scope on a second device,
+"Yedim" with the card's "+yenen" and "N plan"). Report any failures as new open items.
 
 ## Constraints and decisions that affect continuation
 
