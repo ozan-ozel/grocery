@@ -77,10 +77,6 @@ back button closes edit mode) is being merged and deployed. Next is the owner's 
    - An eaten flag on `meal_entries`: on `master`, not deployed (migration 32 applied to the
      live database 2026-12-23: 126 past entries backfilled as eaten; untested with a signed-in session). Owner choices: card shows eaten + planned, "Yedim" per
      meal slot, entries before the migration day count as eaten.
-   - A "Bugün ne pişirsem?" section: built as the Yemekler sheet's "Evdekiler" tab, on `master` and
-     deployed (`DEC-065`, plan `docs/superpowers/plans/2026-12-23-evdekiler.md`); untested in the app. No
-     migration. Follow-up on `feature/evdekiler-slot-and-missing` (not merged): slot filter and "Listeye ekle"
-     for the missing foods (spec's Follow-up section).
    - The owner's profile (age 25, male equation) used in the audit is unconfirmed.
    - The macro-consistency item (default macro grams summing to ~2740 kcal against 2470) is now handled in the
      Meal Plan by `planningMacros`. Whether the audit item is closed is the owner's call.
@@ -97,9 +93,9 @@ back button closes edit mode) is being merged and deployed. Next is the owner's 
 
 ## Next Step
 
-The owner deploys (`npm run deploy:prod`) and tests on a signed-in phone: the "Yeni sürüm hazır" bar on the
+Everything on `master` is deployed. The owner tests on a signed-in phone: the "Yeni sürüm hazır" bar on the
 installed app, an unsaved Kişisel Plan edit surviving an app close, the scope answer reaching a second device,
-"Yedim" on a meal slot (card: "+yenen", "N plan" under it) and the Evdekiler tab in the Yemekler sheet. Report any
+and "Yedim" on a meal slot (card: "+yenen", "N plan" under it); Evdekiler is tested (2026-12-24). Report any
 failures as new open items.
 
 ## Constraints and decisions that affect continuation

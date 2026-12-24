@@ -1,6 +1,6 @@
 # Evdekiler — "bu akşam ne yapsam?" design
 
-Status: approved by the owner for implementation (2026-12-23); implemented on `feature/evdekiler`, untested in the app. Maps to `DEC-065` (pantry-aware selection, `BLOCKED`
+Status: approved by the owner for implementation (2026-12-23); shipped (deployed 2026-12-23, with the follow-up below; tested by the owner on a phone 2026-12-24). Maps to `DEC-065` (pantry-aware selection, `BLOCKED`
 as `GAP-D`: a product decision, not a science gap — `PRACTICAL_TRANSLATION_ANALYSIS.md` §3.3).
 
 ## Intent

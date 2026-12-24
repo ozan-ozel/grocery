@@ -32,15 +32,15 @@ tab of `TodayView.tsx`, which has since been retired to `archive/` — see `arch
 the existing `SuggestionCard`/"Listeye ekle"/"Hazırlanıyor"/"Yedim" UI and the existing gram-edit flow
 after logging — no new UI component, no backend/schema change.
 
-## Evdekiler — pantry-aware evening pick (2026-12-23, shipped; owner test pending)
+## Evdekiler — pantry-aware evening pick (2026-12-23, shipped and owner-tested 2026-12-24)
 
 A fourth "Evdekiler" tab in the Yemekler sheet guesses what is at home from the checked items of the active
 list and of lists closed in the last 7 days (exact food identity only), lets the user remove or add foods for
 the day, and ranks ready and saved meals by how many of their foods are covered, with "Eksik: …" for the
 rest. No pantry table or schema: it derives from the shopping-list state. Design:
 `docs/superpowers/specs/2026-12-23-evdekiler-design.md`; plan: `docs/superpowers/plans/2026-12-23-evdekiler.md`.
-Merged to `master` and deployed 2026-12-23; not yet tested by the owner in the app. Follow-up (2026-12-23, on
-`feature/evdekiler-slot-and-missing`): the list follows the sheet's slot like "Sana uygun" (with "Tüm yemekleri
+Merged to `master` and deployed 2026-12-23, tested by the owner on a phone 2026-12-24, together with the
+follow-up: the list follows the sheet's slot like "Sana uygun" (with "Tüm yemekleri
 göster"), and "Listeye ekle" puts a meal's missing foods on the active shopping list.
 
 ## The one work item
