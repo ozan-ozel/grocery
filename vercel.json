@@ -13,6 +13,10 @@
       "destination": "/api/personal-plan?_resource=saved-meals"
     },
     {
+      "source": "/api/weight-entries",
+      "destination": "/api/personal-plan?_resource=weight-entries"
+    },
+    {
       "source": "/api/keep-alive",
       "destination": "/api/nutrition?_resource=keep-alive"
     }

@@ -14,8 +14,8 @@
 //      household_shares and hidden_households (all `on delete cascade` to
 //      households). People the household was shared with lose it too.
 //   2. the caller's own shares into other people's households (by email).
-//   3. the app_users row — cascades personal_plan, hidden_households and
-//      auth_user_map.
+//   3. the app_users row — cascades personal_plan, weight_entries,
+//      hidden_households and auth_user_map.
 //   4. the Supabase Auth user (Admin API), so the Google identity is gone and
 //      a later sign-in starts a brand-new account.
 // Then the sb-* session cookies are expired so the browser lands signed out.

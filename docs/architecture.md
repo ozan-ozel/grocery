@@ -111,7 +111,7 @@ layer and themselves use the service role for their lookups.
 | `item-category-memory.ts` | GET, PUT | `item_category_memory` | caller session |
 | `meal-entries.ts` | GET (range), POST, PATCH (`quantity_g`, `position`, `eaten_at`), DELETE | `meal_entries` | caller session; service role only for `mealEntryHouseholdId` (finds an entry's household from its id) |
 | `preparation-batches.ts` | GET, POST only (immutable snapshots) | `preparation_batches` | caller session |
-| `personal-plan.ts` | `/api/personal-plan` GET, PUT (incl. optional `out_of_scope`); `/api/saved-meals` GET, POST, PATCH, DELETE via `vercel.json` rewrite (`?_resource=saved-meals`) | `personal_plan`, `saved_meals` | caller session, **per user** (`requireUser`, no household) |
+| `personal-plan.ts` | `/api/personal-plan` GET, PUT (incl. optional `out_of_scope`); `/api/saved-meals` GET, POST, PATCH, DELETE via `vercel.json` rewrite (`?_resource=saved-meals`); `/api/weight-entries` GET, PUT, DELETE via rewrite (`?_resource=weight-entries`) | `personal_plan`, `saved_meals`, `weight_entries` | caller session, **per user** (`requireUser`, no household) |
 | `nutrition.ts` | GET (browse), POST (by names), PUT (bulk upsert, **admin only**) | `nutrition` | reads: anon key server-side; PUT: `requireAdmin` then service role |
 | `auth-google.ts` | public `/api/auth-google-start` and `/api/auth-callback` via rewrites (`?_action=start\|callback`) | Google OAuth + Supabase Auth | public; callback links identity with the service role |
 | `auth-session.ts` | GET → identity hint `{ email, userId }`, 401 if none | — | `requireUser` |
@@ -192,6 +192,7 @@ several independent layers with different scopes:
 | UI prefs (theme, swipe mode)                   | `grocery.theme.v1`, `grocery.swipeMode.v1`                                             | device            | no                                                   |
 | Onboarding quick-setup seen?                   | `grocery.onboarding.v1:<userId>`                                                        | device             | no                                                    |
 | Personal plan profile (up to two plans) | `grocery.personalPlan.v2:<userId>` (local cache; `v1:<userId>` still written, primary plan only) + Supabase `personal_plan` table | per user | yes, via `api/personal-plan.ts` |
+| Weight log ("Kilo takibi") | Supabase `weight_entries` table; no local copy of the series (the plan's synced weight/waist go into the personal plan cache) | per user, per plan | yes, via `api/personal-plan.ts` (`/api/weight-entries`) |
 | Unsaved Kişisel Plan edit | `grocery.personalPlanDraft.v1:<userId>` = `{ plan, body, scope }` (`src/lib/planDraft.ts`) | per user, per browser | no — written while the edit differs from the saved plan, removed on save/discard/sign-out |
 | Evdekiler corrections | `grocery.pantryEdits.v1:<tenantId>` = `{ date, added, removed }` (canonical `name_tr`s; `src/lib/pantryEdits.ts`) | per tenant, per browser | no — ignored once `date` is not today, removed on sign-out |
 | Out-of-scope self-attestation (DEC-012) | `grocery.scopeAttestation.v1:<userId>` = `"out"` (absent = in scope) + `personal_plan.out_of_scope` (null = never answered) | per user | yes, with the profile's PUT (`src/lib/scopeAttestation.ts`); before a profile exists it stays in the browser until the first profile save |
@@ -240,7 +241,7 @@ migration design) authenticates to PostgREST as **the caller's own Supabase sess
 (`lib/auth.ts`'s `userRestHeaders`), not `anon`/`service_role`, so Postgres row-level security policies
 on `households`/`lists`/`items`/`item_category_memory`/`meal_entries`/`preparation_batches`/
 `sync_state`/`personal_plan`/`household_shares` (`supabase/19-auth-user-map-and-
-rls.sql`) and `saved_meals` (`supabase/28-saved-meals.sql`, one per-user policy like `personal_plan`) are a real, independent second authorization layer behind the existing function-layer checks
+rls.sql`) and `saved_meals` (`supabase/28-saved-meals.sql`, one per-user policy like `personal_plan`; `weight_entries`, `supabase/33-weight-entries.sql`, the same) are a real, independent second authorization layer behind the existing function-layer checks
 (`requireUser`/`requireHouseholdAccess`) — not a replacement for them. Three
 `security definer` helper functions do the real work so policies don't have to re-implement the same
 logic: `current_app_user_id()` maps `auth.uid()` (a Supabase Auth uuid) to this app's pre-existing
@@ -274,7 +275,7 @@ future policy is written to re-query its own table. The full root-cause writeup 
 _Verified against code: 2026-09-21 @ 6f93963 (grep of `supabase/*.sql`); confirm a table's current shape in the
 migration itself._
 
-**Schema authority.** The schema is the numbered migration files `supabase/01`–`29`, applied by hand in order
+**Schema authority.** The schema is the numbered migration files `supabase/01`–`33`, applied by hand in order
 (see [operations.md](operations.md) § External configuration). There is **no single canonical schema file**:
 `01-schema.sql` holds only the early tables (`lists` and `items` are unused today), and the repo has **no
 `CREATE TABLE` for `nutrition`** (only `ALTER`s and RLS in `14`, `16`, `24`, `29`), so the database cannot be rebuilt from
@@ -297,6 +298,7 @@ read the migration that creates or alters the table.
 | `preparation_batches` | `17`; RLS drift fix `18` | `19` | `preparation-batches.ts` |
 | `personal_plan` (per user) | `08`, `09`; exclusions `10`, `13`, `15`; second plan `30`; `out_of_scope` `31` | `19` | `personal-plan.ts` |
 | `saved_meals` (per user) | `28` | `28` | `personal-plan.ts` (`/api/saved-meals`) |
+| `weight_entries` (per user and plan) | `33` | `33` | `personal-plan.ts` (`/api/weight-entries`) |
 | `nutrition` (global) | no CREATE in repo; `14`, `16`, `29` alter | `24` (SELECT only) | `nutrition.ts` |
 | `app_private.nutrition_polish_20261029_backup` | `29` | RLS on, no policy; all grants revoked | none (rollback snapshot + applied marker) |
 | `app_users` | `03` | RLS on, no policy (service role only) | `lib/auth.ts`, `auth-google.ts` |
@@ -518,6 +520,42 @@ total-water AI as context, BMI/waist context to Endotext, and food values to
 name and page only; their text is never reproduced. These references support the formulas and
 boundaries but do not turn the feature into medical advice.
 
+### Weight log (Kilo takibi)
+
+A dated weight (required) and waist (optional) series, one per named plan, in `weight_entries`
+(`supabase/33-weight-entries.sql`): `id`, `user_id`, `plan` (1 or 2), `measured_on` (the device's local date),
+`weight_kg`, `waist_cm`, unique on `(user_id, plan, measured_on)`, RLS per user. Account deletion cascades.
+`api/personal-plan.ts` serves it (`?_resource=weight-entries`):
+
+- `GET ?plan=1|2` lists a plan's entries, newest first.
+- `PUT` creates or replaces the entry for `(plan, measured_on)`; with `id` it edits that entry (an entry never
+  changes plan; moving it onto a taken date replaces the entry there). `waist_cm` left out keeps the stored
+  value, `null` clears it.
+- `DELETE ?id=` removes one entry; `DELETE ?plan=2` empties plan 2's log.
+- Writes are refused with 409 when there is no stored profile, or for plan 2 when there is no second plan.
+  Dates run from 2000-01-01 to one day after the server's UTC date; ranges are `PROFILE_RANGES`.
+
+**The series wins.** A plan's `weight_kg` is its latest entry by date and its `waist_cm` the latest entry that
+has a waist. `PUT` and `DELETE ?id=` copy these onto `personal_plan` (plan 1: columns, plan 2: `second_plan`)
+and return the plan's entries and values; deleting the only entry leaves the plan's values as they are. The
+profile `PUT` also overrides the request's weight and waist from the log for a plan that has entries, so a
+stale device cannot write an old weight back; if the log cannot be read, the profile save answers 502. Because
+of this, clearing the waist in the profile does not stick once any of that plan's entries has a waist: the next
+save takes the latest logged waist again (clear it in the entries instead). Plan 2's copy is a PATCH of the
+whole `second_plan` object, so it is conditional on the row's `updated_at` as read (re-read and retried up to
+three times); a profile `PUT` landing in between is never reverted. Plan 1 patches its two columns directly.
+
+Client: `src/lib/weightLog.ts`; `applyPlanMeasurement` in `useMealPersonalization` updates the store and device
+cache from a write response without scheduling a profile save. UI: `WeightLogCard` in Kişisel Plan (hidden
+while editing or signed out), `WeightEntrySheet`, `WeightHistorySheet`, `WeightChart` (hand-drawn SVG). A
+**Kaydet** that changes the weight, or sets a new waist, also writes today's entry (retried once after 1.5 s,
+because the profile or plan 2 may not be stored yet). If both tries fail the entry stays pending (in memory, one slot
+per plan, so a Kaydet on the other plan never drops it) and is resent by the entry banner's "Tekrar dene" and by
+the profile banner's "Tekrar dene"; a later Kaydet on the same plan supersedes it, carrying over an unsent waist
+for the same day. "Bu planı sil" stops a pending plan-2 retry, clears plan 2's log, and drops the pending plan-2
+entry only once the plan is gone; if the clear fails the plan and its pending entry stay. The log is displayed only: no trend reading or target adjustment (`DEC-025`–`030` blocked;
+scope: `docs/mvp-scope/body-composition-mvp.md`).
+
 ### Saved meals (Yemeklerim)
 
 A user's own reusable meals live in the `saved_meals` table (`supabase/28-saved-meals.sql`): `id`,
@@ -603,7 +641,7 @@ boundaries that shape the architecture:
 - **Vercel is the sole deploy target, and deploys are manual and developer-run** — pushing or merging to `master`
   never deploys.
 - **The project is at the 12-function Hobby limit**, which is why `auth-google.ts` serves two public paths and
-  `personal-plan.ts` serves `/api/saved-meals` (rewrites in `vercel.json`).
+  `personal-plan.ts` serves `/api/saved-meals` and `/api/weight-entries` (rewrites in `vercel.json`).
 - **`agent-login.ts` is excluded from every deployment** by `.vercelignore`.
 - **All Supabase and Google credentials are server-side env vars**; the frontend bundle reads none.
 
