@@ -40,15 +40,15 @@ back button closes edit mode) is being merged and deployed. Next is the owner's 
   (see [`operations.md`](operations.md)).
 - **Supabase keep-alive works:** all three cron runs of 2026-12-23/24 reached Supabase with 200 (edge logs, 11:42,
   19:12 and 03:15 UTC), so the project stays awake.
+- **CSP and the service worker work on production** (checked 2026-12-24, signed out, desktop Chromium): `/sw.js`
+  registers and activates under the enforcing CSP, no violations, and an offline reload opens the app's own
+  "Bağlantı yok" screen from the cache. Not tried on a phone.
 
 ## Open items
 
 0b. **Session refresh deployed 2026-12-14, not yet seen live.** The server now refreshes an expired access token
    (`withSessionCookies` in `lib/auth.ts`) and `src/lib/apiFetch.ts` retries once after a 401. Confirm by staying
    signed in past the 1-hour token expiry; also check sign-out and account deletion.
-0c. **CSP enforced since 2026-12-22.** No violations in a signed-in walk of every section under report-only, and a
-   local load of the built app with the enforcing header worked (scripts, styles, Google Fonts, the inline theme
-   script). The service worker could not be checked locally; confirm it still registers on production.
 0d. **Multi-item voice entry deployed 2026-12-21, not yet tried with real phone dictation.** "artı" / "+" / comma
    split the "Ürün ekle" line (`src/lib/entryParser.ts`). Check how Android and iPhone actually write "artı".
 0e. **PWA and offline shopping list: tested only against a fake local backend.** Still to try on real phones:
