@@ -60,7 +60,7 @@ entry's plan never changes.
 "Bu tarihte bir kayıt var, üzerine yazılacak", and Kaydet then asks once more — the existing value and
 "Üzerine yazılsın mı?" with Vazgeç / **Üzerine yaz** — so an entry is never replaced by accident; owner request
 2026-12-25). The profile Kaydet asks the same way before its entry replaces a different one for today (owner request
-2026-12-25); only the leave dialog's Kaydet replaces it without asking.
+2026-12-25), the leave dialog's Kaydet included.
 
 **The series wins over the profile save** *(my call; the profile is saved local-first as a whole document after a
 debounce, so the server cannot tell a Kaydet from any other save and a stale device could send an old weight)*:

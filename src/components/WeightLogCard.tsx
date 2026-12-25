@@ -113,8 +113,16 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured, onEntries }: Pro
                 ))}
               </span>
             )}
-            <span className="block min-w-0 flex-1">
-              <WeightChart entries={recent} measure="weight" height={WEIGHT_CHART_ROW_HEIGHT} compact />
+            <span className="block h-full min-w-0 flex-1">
+              {recent.length > 0 ? (
+                <WeightChart entries={recent} measure="weight" height={WEIGHT_CHART_ROW_HEIGHT} compact />
+              ) : (
+                // The chart covers the last RECENT_DAYS days; an empty one
+                // would be a blank box.
+                <span className="flex h-full items-center justify-center rounded-md border border-dashed border-border px-2 text-center text-xs text-muted-foreground">
+                  Son {RECENT_DAYS} günde kayıt yok
+                </span>
+              )}
             </span>
           </span>
         </button>

@@ -26,6 +26,10 @@ type Props = {
 // Room for the value labels (left) and the date labels (bottom) in the full chart.
 const LABEL_WIDTH = 40;
 const DATE_HEIGHT = 16;
+// The least gap kept between the two value labels' centres (a 10px line plus
+// a little air), and the width two date labels need side by side.
+const VALUE_LABEL_GAP = 12;
+const DATE_LABELS_WIDTH = 80;
 
 // A hand-drawn line chart like MacroSummaryCard's rings and NutritionRadarChart:
 // the raw points joined by a line, x by calendar date (a gap in the log shows as
@@ -62,6 +66,20 @@ export function WeightChart({ entries, measure, height, compact = false }: Props
   const highest = values.length ? Math.max(...values) : 0;
   const yOf = (value: number) =>
     pad + ((max - value) / (max - min)) * (areaHeight - 2 * pad);
+  // Close values would print one label over the other; they are pushed apart
+  // around their midpoint instead (still level with their points as near as
+  // that allows).
+  let highY = yOf(highest);
+  let lowY = yOf(lowest);
+  if (lowY - highY < VALUE_LABEL_GAP) {
+    const middle = (highY + lowY) / 2;
+    highY = middle - VALUE_LABEL_GAP / 2;
+    lowY = middle + VALUE_LABEL_GAP / 2;
+  }
+  // Too narrow for both dates: only the latest one shows.
+  const lastPoint = points[points.length - 1];
+  const bothDates =
+    points.length > 1 && lastPoint.x - points[0].x >= DATE_LABELS_WIDTH;
   const unit = measure === "weight" ? "kg" : "cm";
   const label = measure === "weight" ? "Kilo grafiği" : "Bel grafiği";
 
@@ -77,20 +95,22 @@ export function WeightChart({ entries, measure, height, compact = false }: Props
           className="block overflow-visible">
           {!compact && (
             <g className="fill-muted-foreground text-[10px]">
-              <text x={0} y={yOf(highest)} dominantBaseline="middle">
+              <text x={0} y={highY} dominantBaseline="middle">
                 {`${formatMeasure(highest)} ${unit}`}
               </text>
               {lowest !== highest && (
-                <text x={0} y={yOf(lowest)} dominantBaseline="middle">
+                <text x={0} y={lowY} dominantBaseline="middle">
                   {`${formatMeasure(lowest)} ${unit}`}
                 </text>
               )}
-              <text x={left + points[0].x} y={height - 2} textAnchor={points.length > 1 ? "start" : "middle"}>
-                {formatDay(points[0].entry.measuredOn)}
-              </text>
+              {(points.length === 1 || bothDates) && (
+                <text x={left + points[0].x} y={height - 2} textAnchor={points.length > 1 ? "start" : "middle"}>
+                  {formatDay(points[0].entry.measuredOn)}
+                </text>
+              )}
               {points.length > 1 && (
-                <text x={left + points[points.length - 1].x} y={height - 2} textAnchor="end">
-                  {formatDay(points[points.length - 1].entry.measuredOn)}
+                <text x={left + lastPoint.x} y={height - 2} textAnchor="end">
+                  {formatDay(lastPoint.entry.measuredOn)}
                 </text>
               )}
             </g>
