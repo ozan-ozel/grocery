@@ -39,7 +39,7 @@ always equals that plan's latest entry, so the daily targets follow the scale.
 Kişisel Plan   [Kilo verme | Koruma]
 ┌ Kilo takibi ──────────────────────┐
 │ 82,4 kg · 2 gün önce               │
-│ small line chart, last 30 days     │
+│ 4 earlier entries │ 30-day chart   │
 │ [ Bugünkü kilonu gir ]             │
 └───────────────────────────────────┘
 ```
@@ -57,7 +57,9 @@ Kişisel Plan   [Kilo verme | Koruma]
 entry's plan never changes.
 
 **One entry per plan per day** *(my call)*: entering a date that already has an entry replaces it (the form says
-"Bu tarihte bir kayıt var, üzerine yazılacak").
+"Bu tarihte bir kayıt var, üzerine yazılacak", and Kaydet then asks once more — the existing value and
+"Üzerine yazılsın mı?" with Vazgeç / **Üzerine yaz** — so an entry is never replaced by accident; owner request
+2026-12-25). The profile Kaydet's own entry for today still replaces today's entry without asking.
 
 **The series wins over the profile save** *(my call; the profile is saved local-first as a whole document after a
 debounce, so the server cannot tell a Kaydet from any other save and a stale device could send an old weight)*:
