@@ -8,14 +8,18 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-The weight log ("Kilo takibi") is deployed; one phone check of its last fixes remains.
+The weight log ("Kilo takibi") and its follow-up polish are deployed; one phone check of its last fixes remains.
 The owner's signed-in phone check of earlier features (open item 1) is still pending.
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-25):** branch `docs/weight-log-shipped`, HEAD = `master` = `origin/master` =
-  `2a59403`; uncommitted: this status update and the usual `.serena/project.yml` change. Production runs
-  `2a59403` (`/api/keep-alive`), so all code on `master` is deployed.
+- **Repo (verified with git, 2026-12-25):** `master` = `origin/master` = `594a13e`; uncommitted: this status
+  update and the usual `.serena/project.yml` change. Production runs the code of `594a13e`, deployed before its
+  commit and so stamped `9b1a100-dirty` by `/api/keep-alive`; all code on `master` is deployed.
+- **Shipped and deployed 2026-12-25 — polish after the weight log:** a foldable Profil card on Kişisel Plan, four
+  earlier entries beside the weight chart, a confirm before an entry overwrites another on the same day, unclipped
+  focus rings in the weight sheets, and loading skeletons matched to their pages (a Kilo takibi skeleton; Besin
+  Değerleri follows the URL's scope; Kişisel Plan and Yemek Planı spacing). Build-checked; not checked live.
 - **Shipped and deployed 2026-12-25 — weight log:** `supabase/33-weight-entries.sql` **applied to Supabase**; a local
   live QATEST **passed** (entries, plan sync, a stale profile PUT ignored, plan-2 isolation, deleting plan 2 clears
   its entries). A final review's fixes followed (a failed entry stays pending per plan and is resent, conditional plan-2
