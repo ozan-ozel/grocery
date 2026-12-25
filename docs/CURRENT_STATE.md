@@ -13,17 +13,19 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-25):** branch `fix/profile-overwrite-focus-rings`, HEAD = `master` =
-  `origin/master` = `fb41e08`; uncommitted: the branch's work below, this status update and the usual
-  `.serena/project.yml` change. Production runs that uncommitted work, stamped `fb41e08-dirty` by
-  `/api/keep-alive`.
+- **Repo (verified with git, 2026-12-25):** branch `docs/current-state-weight-card`, HEAD = `master` =
+  `origin/master` = `918a392`; uncommitted: this status update and the usual `.serena/project.yml` change.
+  Production runs the code of `918a392`, stamped `8b5616a-dirty` by `/api/keep-alive` (deployed before the
+  commit).
 - **Shipped and deployed 2026-12-25 — polish after the weight log:** a foldable Profil card on Kişisel Plan, four
   earlier entries beside the weight chart, a confirm before an entry overwrites another on the same day, unclipped
   focus rings in the weight sheets, and loading skeletons matched to their pages (a Kilo takibi skeleton; Besin
   Değerleri follows the URL's scope; Kişisel Plan and Yemek Planı spacing). Then: the profile Kaydet asks before
   replacing a different entry for today, focus rings unclipped in five more sheets, a "Güncellemeleri denetle"
   row with the build time in Settings, and `interest-cohort` dropped from the Permissions-Policy header (gone on
-  production). Build-checked; not checked live.
+  production). Last: the weight card shows "Son 30 günde kayıt yok" instead of an empty chart, close value
+  labels on the chart are kept apart, and the leave dialog's Kaydet also asks before replacing today's entry.
+  Build-checked; not checked live.
 - **Shipped and deployed 2026-12-25 — weight log:** `supabase/33-weight-entries.sql` **applied to Supabase**; a local
   live QATEST **passed** (entries, plan sync, a stale profile PUT ignored, plan-2 isolation, deleting plan 2 clears
   its entries). A final review's fixes followed (a failed entry stays pending per plan and is resent, conditional plan-2
