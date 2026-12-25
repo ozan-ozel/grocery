@@ -8,6 +8,7 @@ import { UndoToast } from "@/components/UndoToast";
 import { LoginGate } from "@/components/LoginGate";
 import { BootSplash } from "@/components/BrandMark";
 import { LoadingBlock } from "@/components/LoadingBlock";
+import { WeightLogSkeleton } from "@/components/WeightLogSkeleton";
 import { MealPlanSkeleton } from "@/components/MealPlanSkeleton";
 import { BottomNavigation, type NavTab } from "@/components/BottomNavigation";
 import { buildCatalog, readNutritionScopeFromUrl } from "@/lib/store";
@@ -132,40 +133,64 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
           <LoadingBlock className="h-10 w-full rounded-lg" />
         </div>
       );
-      // NutritionView.tsx picks one of several different bodies depending on
-      // scope (readNutritionScopeFromUrl — read from the URL before mount), not just the one this used to
-      // assume. "all" (Tümü) is AllFoodsBrowser: a real h-11 search input
-      // (Input's own class, see ui/input.tsx) + a "N besin" count label, both
-      // measured live. Anything else falls back to the items-in-list shape:
-      // the "Değerler 100 g / 100 ml içindir." + "JSON yükle" row (also
-      // measured live — missing before, which left every list row 56px too
-      // high once the chunk mounted) — the closest single approximation for
-      // "cats"/"compare"/empty-list, none of which are knowable pre-mount.
-      if (readNutritionScopeFromUrl() === "all") {
+      // NutritionView.tsx picks its body from the scope in the URL before
+      // mount (initialScope: "compare", "cats", anything else — no param
+      // included — is "all"), so this does the same.
+      const scope = readNutritionScopeFromUrl();
+      if (scope === "compare") {
+        // NutritionCompareView: two dashed "N. besin seç" slots side by side
+        // (rounded-md border px-2 py-2 text-sm — 38px), nothing else until
+        // a food is picked.
         return (
           <div>
             {header}
-            <LoadingBlock className="h-11 w-full rounded-md" />
-            <div className="px-1 pb-1 pt-4">
-              <LoadingBlock className="h-4 w-20 rounded" />
-            </div>
-            <div className="space-y-2">
-              <LoadingBlock className="h-16" />
-              <LoadingBlock className="h-16" />
-              <LoadingBlock className="h-16" />
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex h-[38px] items-center rounded-md border border-dashed border-border px-2">
+                <LoadingBlock className="h-3.5 w-20 rounded" />
+              </div>
+              <div className="flex h-[38px] items-center rounded-md border border-dashed border-border px-2">
+                <LoadingBlock className="h-3.5 w-20 rounded" />
+              </div>
             </div>
           </div>
         );
       }
+      if (scope === "cats") {
+        // CategoriesView: a 3-line text-sm intro (pb-3), then the category
+        // rows (py-2.5, border-b and a 2px top border, ~51px each).
+        return (
+          <div>
+            {header}
+            <div className="pb-3">
+              <div className="flex h-5 items-center">
+                <LoadingBlock className="h-3.5 w-full rounded" />
+              </div>
+              <div className="flex h-5 items-center">
+                <LoadingBlock className="h-3.5 w-full rounded" />
+              </div>
+              <div className="flex h-5 items-center">
+                <LoadingBlock className="h-3.5 w-1/2 rounded" />
+              </div>
+            </div>
+            {[0, 1, 2, 3, 4].map(row => (
+              <div
+                key={row}
+                className="flex h-[51px] items-center border-b border-t-2 border-border border-t-transparent">
+                <LoadingBlock className="h-4 w-36 rounded" />
+              </div>
+            ))}
+          </div>
+        );
+      }
+      // "all" (Tümü) is AllFoodsBrowser: a real h-11 search input (Input's
+      // own class, see ui/input.tsx) + a "N besin" count label, both
+      // measured live, then the list.
       return (
         <div>
           {header}
-          <div className="flex items-center justify-between px-1 pb-3">
-            <LoadingBlock className="h-3 w-40 rounded" />
-            <div className="flex items-center gap-1.5">
-              <LoadingBlock className="size-3.5 rounded-full" />
-              <LoadingBlock className="h-3 w-16 rounded" />
-            </div>
+          <LoadingBlock className="h-11 w-full rounded-md" />
+          <div className="px-1 pb-1 pt-4">
+            <LoadingBlock className="h-4 w-20 rounded" />
           </div>
           <div className="space-y-2">
             <LoadingBlock className="h-16" />
@@ -182,7 +207,11 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
       // data-loading state so the two phases never disagree about its shape.
       return (
         <div className="space-y-4">
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">Yemek Planı</p>
+          {/* The real eyebrow sits in a min-h-6 row (room for its "Geri al"
+              button), 8px taller than the bare text line. */}
+          <div className="flex min-h-6 items-center justify-between">
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">Yemek Planı</p>
+          </div>
           <div className="flex items-center justify-between">
             <QuietIconPlaceholder />
             <LoadingBlock className="h-7 w-32 rounded-md" />
@@ -203,12 +232,17 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
       //  - "Profil" card (rounded-lg border p-3 — NOT p-4, this one's
       //    narrower than the others): it opens folded, so just its heading
       //    row and one summary line (see the comment at the card below).
-      //    The "Kilo takibi" card under it is not mirrored.
+      //  - "Kilo takibi": its h2, WeightLogSkeleton (shared with the card's
+      //    own loading state) and the h-8 "Bugünkü kilonu gir" button. A
+      //    signed-in user always has it; an empty log is shorter.
       //  - "Önerilmesin" / "Alerjen grubu hariç tut": both
       //    DropdownChevronButton disclosures, both collapsed by default —
       //    each is just its own rounded-lg border p-3 header bar.
-      //  - "Günlük hedeflerin": always-visible results, real heading text,
-      //    a 2-col grid of 6 metric tiles (label/value/suffix).
+      //  - "Günlük hedeflerin": the 2-line planning note above it, real
+      //    heading text, a 2-col (3 from sm) grid of 6 metric tiles
+      //    (label/value/suffix), then the 2-line estimate note.
+      //  - the two notes under it (start-estimate 2 lines, red flags 3 lines
+      //    at phone width).
       //  - "Nasıl hesaplanıyor?" / "Kaynakları göster": native
       //    <details>/<summary> disclosures, also collapsed by default,
       //    each its own bordered p-3 bar.
@@ -255,6 +289,12 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
           </section>
 
           <section className="rounded-lg border border-border p-3">
+            <h2 className="text-sm font-semibold">Kilo takibi</h2>
+            <WeightLogSkeleton />
+            <LoadingBlock className="mt-3 h-8 w-full rounded-md" />
+          </section>
+
+          <section className="rounded-lg border border-border p-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Önerilmesin</h2>
               <LoadingBlock className="size-5 shrink-0 rounded-full" />
@@ -269,20 +309,39 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
           </section>
 
           <section className="space-y-3">
+            {/* "Yemek Planı, bu aralıklardan kalori hedefinle uyumlu tek bir
+                dağılım kullanır…" — text-xs, 2 lines at phone width. */}
+            <div>
+              <div className="flex h-4 items-center">
+                <LoadingBlock className="h-2.5 w-full rounded" />
+              </div>
+              <div className="flex h-4 items-center">
+                <LoadingBlock className="h-2.5 w-4/5 rounded" />
+              </div>
+            </div>
             <div className="flex items-end justify-between">
               <div>
                 <h2 className="text-sm font-semibold">Günlük hedeflerin</h2>
-                <LoadingBlock className="mt-1 h-3 w-32 rounded" />
+                <div className="mt-1 flex h-4 items-center">
+                  <LoadingBlock className="h-3 w-32 rounded" />
+                </div>
               </div>
-              <LoadingBlock className="h-3 w-24 rounded" />
+              <div className="flex h-4 items-center">
+                <LoadingBlock className="h-3 w-24 rounded" />
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(["Günlük enerji", "Protein", "Yağ", "Karbonhidrat", "Lif", "Su"] as const).map(
                 label => (
                   <div key={label} className="rounded-lg border border-border p-3">
                     <p className="text-xs text-muted-foreground">{label}</p>
-                    <LoadingBlock className="mt-1 h-6 w-16 rounded" />
-                    <LoadingBlock className="mt-1 h-2.5 w-12 rounded" />
+                    {/* text-lg value (28px line), then the ~16px suffix line. */}
+                    <div className="mt-1 flex h-7 items-center">
+                      <LoadingBlock className="h-5 w-16 rounded" />
+                    </div>
+                    <div className="flex h-4 items-center">
+                      <LoadingBlock className="h-2.5 w-12 rounded" />
+                    </div>
                   </div>
                 )
               )}
@@ -302,6 +361,30 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
               </div>
             </div>
           </section>
+
+          {/* TARGET_ESTIMATE_NOTE (2 lines) and RED_FLAG_NOTE (3 lines),
+              text-xs in a space-y-1 px-1 block. */}
+          <div className="space-y-1 px-1">
+            <div>
+              <div className="flex h-4 items-center">
+                <LoadingBlock className="h-2.5 w-full rounded" />
+              </div>
+              <div className="flex h-4 items-center">
+                <LoadingBlock className="h-2.5 w-3/5 rounded" />
+              </div>
+            </div>
+            <div>
+              <div className="flex h-4 items-center">
+                <LoadingBlock className="h-2.5 w-full rounded" />
+              </div>
+              <div className="flex h-4 items-center">
+                <LoadingBlock className="h-2.5 w-full rounded" />
+              </div>
+              <div className="flex h-4 items-center">
+                <LoadingBlock className="h-2.5 w-1/3 rounded" />
+              </div>
+            </div>
+          </div>
 
           {/* Real element uses border-signal-solid (a signal-colored border)
               by default — accurate, but a single colored border standing out
