@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { WeightChart, formatDay, formatMeasure } from "@/components/WeightChart";
 import { WeightEntrySheet } from "@/components/WeightEntrySheet";
 import { WeightHistorySheet } from "@/components/WeightHistorySheet";
+import { WEIGHT_CHART_ROW_HEIGHT, WeightLogSkeleton } from "@/components/WeightLogSkeleton";
 import type { PlanSlot } from "@/lib/mealPersonalization";
 import {
   fetchWeightEntries,
@@ -21,11 +22,9 @@ type Props = {
 };
 
 const RECENT_DAYS = 30;
-// Earlier entries listed beside the chart, newest first, under the latest one.
+// Earlier entries listed beside the chart, newest first, under the latest one
+// (four rows fill WEIGHT_CHART_ROW_HEIGHT).
 const PREVIOUS_COUNT = 4;
-// One row of that list (text-xs, leading-4) plus its gap, in px.
-const PREVIOUS_ROW = 18;
-const CHART_HEIGHT = 48;
 
 function dayNumber(date: string): number {
   return Date.parse(`${date}T00:00:00Z`) / 86_400_000;
@@ -69,7 +68,6 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
   const byDate = [...(entries ?? [])].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn));
   const latest = byDate[0] ?? null;
   const previous = byDate.slice(1, 1 + PREVIOUS_COUNT);
-  const chartHeight = Math.max(CHART_HEIGHT, previous.length * PREVIOUS_ROW);
   const recent = (entries ?? []).filter(
     entry => dayNumber(today) - dayNumber(entry.measuredOn) <= RECENT_DAYS,
   );
@@ -85,7 +83,7 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
           </button>
         </p>
       ) : entries === null ? (
-        <div className="mt-2 h-14" aria-hidden="true" />
+        <WeightLogSkeleton />
       ) : latest ? (
         <button
           type="button"
@@ -97,7 +95,7 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
             </span>
             <span className="text-muted-foreground"> · {relativeDay(latest.measuredOn, today)}</span>
           </p>
-          <span className="mt-2 flex items-center gap-3">
+          <span className="mt-2 flex items-center gap-3" style={{ height: WEIGHT_CHART_ROW_HEIGHT }}>
             {previous.length > 0 && (
               <span className="shrink-0 space-y-0.5 text-xs text-muted-foreground">
                 {previous.map(entry => (
@@ -109,7 +107,7 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
               </span>
             )}
             <span className="block min-w-0 flex-1">
-              <WeightChart entries={recent} measure="weight" height={chartHeight} compact />
+              <WeightChart entries={recent} measure="weight" height={WEIGHT_CHART_ROW_HEIGHT} compact />
             </span>
           </span>
         </button>
