@@ -482,7 +482,9 @@ drives the meal plan's targets. Food and allergen exclusions stay top-level and 
 untouched. On the client one shared store per user (`useMealPersonalization`, pure helpers in
 `src/lib/personalPlans.ts`) serves every mount; `profile` is the active plan plus the shared exclusions. Only user
 actions save, and a device that has not loaded the server copy this session sends no plan structure. In Kişisel
-Plan the profile card is locked until **Düzenle**: edits (plan name, profile fields, the scope attestation) sit
+Plan the profile card opens folded to a one-line summary (plan name unless the plan switcher shows it, weight, goal;
+the switcher stays visible) and unfolds with its chevron, with **Düzenle** (editing always shows it) or for a
+source jump into it; it is locked until **Düzenle**: edits (plan name, profile fields, the scope attestation) sit
 in a component draft, with the target summary previewing it, and are saved in one go by **Kaydet**
 (`savePlanBody`) or dropped by **Vazgeç**. **Kaydet** is disabled while `validateProfile` reports an error (a cleared
 number box reads as 0), with the errors listed above it; without valid age/height/weight the meal plan shows
@@ -547,7 +549,7 @@ three times); a profile `PUT` landing in between is never reverted. Plan 1 patch
 
 Client: `src/lib/weightLog.ts`; `applyPlanMeasurement` in `useMealPersonalization` updates the store and device
 cache from a write response without scheduling a profile save. UI: `WeightLogCard` in Kişisel Plan (hidden
-while editing or signed out), `WeightEntrySheet`, `WeightHistorySheet`, `WeightChart` (hand-drawn SVG). A
+while editing or signed out; the latest entry, the four before it listed beside a 30-day chart), `WeightEntrySheet`, `WeightHistorySheet`, `WeightChart` (hand-drawn SVG). A
 **Kaydet** that changes the weight, or sets a new waist, also writes today's entry (retried once after 1.5 s,
 because the profile or plan 2 may not be stored yet). If both tries fail the entry stays pending (in memory, one slot
 per plan, so a Kaydet on the other plan never drops it) and is resent by the entry banner's "Tekrar dene" and by

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { WeightChart, formatMeasure } from "@/components/WeightChart";
+import { WeightChart, formatDay, formatMeasure } from "@/components/WeightChart";
 import { WeightEntrySheet } from "@/components/WeightEntrySheet";
 import { WeightHistorySheet } from "@/components/WeightHistorySheet";
 import type { PlanSlot } from "@/lib/mealPersonalization";
@@ -21,13 +21,19 @@ type Props = {
 };
 
 const RECENT_DAYS = 30;
+// Earlier entries listed beside the chart, newest first, under the latest one.
+const PREVIOUS_COUNT = 4;
+// One row of that list (text-xs, leading-4) plus its gap, in px.
+const PREVIOUS_ROW = 18;
+const CHART_HEIGHT = 48;
 
 function dayNumber(date: string): number {
   return Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 }
 
-// "Kilo takibi" on Kişisel Plan: the plan's latest entry, a small chart of the
-// last 30 days, and the entry button. Tapping the card opens the history.
+// "Kilo takibi" on Kişisel Plan: the plan's latest entry, the few before it
+// beside a small chart of the last 30 days, and the entry button. Tapping the
+// card opens the history.
 export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
   // null while loading.
   const [entries, setEntries] = useState<WeightEntry[] | null>(null);
@@ -59,9 +65,11 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
   }
 
   const today = localToday();
-  const latest = entries?.length
-    ? entries.reduce((a, b) => (b.measuredOn > a.measuredOn ? b : a))
-    : null;
+  // YYYY-MM-DD strings sort in date order; newest first.
+  const byDate = [...(entries ?? [])].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn));
+  const latest = byDate[0] ?? null;
+  const previous = byDate.slice(1, 1 + PREVIOUS_COUNT);
+  const chartHeight = Math.max(CHART_HEIGHT, previous.length * PREVIOUS_ROW);
   const recent = (entries ?? []).filter(
     entry => dayNumber(today) - dayNumber(entry.measuredOn) <= RECENT_DAYS,
   );
@@ -89,9 +97,21 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
             </span>
             <span className="text-muted-foreground"> · {relativeDay(latest.measuredOn, today)}</span>
           </p>
-          <div className="mt-2">
-            <WeightChart entries={recent} measure="weight" height={48} compact />
-          </div>
+          <span className="mt-2 flex items-center gap-3">
+            {previous.length > 0 && (
+              <span className="shrink-0 space-y-0.5 text-xs text-muted-foreground">
+                {previous.map(entry => (
+                  <span key={entry.id} className="block whitespace-nowrap leading-4">
+                    {formatDay(entry.measuredOn, today)} ·{" "}
+                    <span className="ledger">{formatMeasure(entry.weightKg)} kg</span>
+                  </span>
+                ))}
+              </span>
+            )}
+            <span className="block min-w-0 flex-1">
+              <WeightChart entries={recent} measure="weight" height={chartHeight} compact />
+            </span>
+          </span>
         </button>
       ) : (
         <div className="mt-2 text-sm text-muted-foreground">

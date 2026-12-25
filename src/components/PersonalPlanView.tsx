@@ -51,6 +51,7 @@ import {
   type WeightWriteResult,
 } from "@/lib/weightLog";
 import { WeightLogCard } from "@/components/WeightLogCard";
+import { formatMeasure } from "@/components/WeightChart";
 import {
   calculateTargets,
   validateProfile,
@@ -231,6 +232,16 @@ type Props = { userId: string | null };
 // Past the profile save's 600 ms debounce plus a round trip (see saveDraft).
 const ENTRY_RETRY_DELAY_MS = 1500;
 
+const GOAL_LABELS: Record<PersonalGoal, string> = {
+  maintain: "Kilomu korumak",
+  loss: "Kademeli kilo kaybı",
+  gain: "Kilo almak / performans",
+};
+
+// Source-referrer spots inside the foldable Profil body: a jump to one opens
+// it (and its defaults panel) first.
+const PROFILE_BODY_REFERRERS = new Set(["Günlük aktivite seviyesi"]);
+
 type PendingEntry = Parameters<typeof saveWeightEntry>[0];
 type PlanSlot = PendingEntry["plan"];
 type EntrySlot = { pending: PendingEntry | null; seq: number; timer: number | undefined };
@@ -275,9 +286,9 @@ export function PersonalPlanView({ userId }: Props) {
     addSecondPlan,
     removeSecondPlan,
   } = useMealPersonalization(userId);
-  // A Kaydet that changed the weight also logs it; this shows when that write
-  // failed (the profile itself is saved through the usual path).
-  // Plans whose Kaydet entry write failed twice and is waiting for "Tekrar dene".
+  // A Kaydet that changed the weight also logs it (the profile itself is saved
+  // through the usual path). These are the plans whose entry write failed twice
+  // and waits for "Tekrar dene".
   const [entryFailedSlots, setEntryFailedSlots] = useState<readonly PlanSlot[]>([]);
   const entryWriteFailed = entryFailedSlots.length > 0;
   // Bumped after that write lands, so the Kilo takibi card reloads its list.
@@ -298,6 +309,19 @@ export function PersonalPlanView({ userId }: Props) {
   // show the draft; nothing is saved until "Kaydet".
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
   const editing = draft !== null;
+  // Profil starts folded to a one-line summary, so Kilo takibi and the targets
+  // sit near the top; editing always shows it, and folds back to this after.
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileBodyOpen = editing || profileOpen;
+  // The folded Profil's line; the plan name is left out while the plan
+  // switcher above it already shows it.
+  const profileSummary = [
+    plans.second ? null : profile.name,
+    `${formatMeasure(profile.weightKg)} kg`,
+    GOAL_LABELS[profile.goal],
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const shown: PersonalProfile = draft ? { ...profile, ...draft.body } : profile;
   const shownScope = draft ? draft.scope : outOfScope;
   const shownTargets = draft ? calculateTargets(shown) : targets;
@@ -601,8 +625,9 @@ export function PersonalPlanView({ userId }: Props) {
   // A citation row's left-hand badge (in "Kaynakları göster") jumping back up
   // to wherever that source is actually cited on the page — the reverse of
   // jumpToSource. Every SOURCE_GROUPS feature has exactly one canonical
-  // referrer registered below; none of them are behind a collapsible, so —
-  // unlike jumpToSource — there's never anything to force-open first.
+  // referrer registered below. Those in PROFILE_BODY_REFERRERS sit inside the
+  // foldable Profil body (and its defaults panel), so like jumpToSource this
+  // opens them first and scrolls once they have settled.
   const [highlightedReferrer, setHighlightedReferrer] = useState<
     string | null
   >(null);
@@ -610,16 +635,25 @@ export function PersonalPlanView({ userId }: Props) {
   const referrerHighlightTimeoutRef = useRef<number | undefined>(undefined);
 
   function jumpToSourceReferrer(feature: string) {
-    sourceReferrerRefs.current[feature]?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
+    const folded =
+      PROFILE_BODY_REFERRERS.has(feature) && (!profileBodyOpen || !defaultsExpanded);
+    if (folded) {
+      setProfileOpen(true);
+      setDefaultsExpanded(true);
+    }
+    const settleDelay = folded ? 340 : 0;
+    window.setTimeout(() => {
+      sourceReferrerRefs.current[feature]?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, settleDelay);
     setHighlightedReferrer(feature);
     if (referrerHighlightTimeoutRef.current)
       window.clearTimeout(referrerHighlightTimeoutRef.current);
     referrerHighlightTimeoutRef.current = window.setTimeout(
       () => setHighlightedReferrer(null),
-      1600,
+      settleDelay + 1600,
     );
   }
 
@@ -869,6 +903,29 @@ export function PersonalPlanView({ userId }: Props) {
               Düzenle
             </Button>
           )}
+          {!editing && (
+            <button
+              type="button"
+              aria-expanded={profileOpen}
+              aria-controls="profile-body"
+              aria-label={profileOpen ? "Profili kapat" : "Profili aç"}
+              onClick={() => {
+                setConfirmingDelete(false);
+                setProfileOpen(open => !open);
+              }}
+              className={cn(
+                "-mr-1 flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent active:bg-accent",
+                offerRestore && "ml-auto",
+              )}>
+              <span
+                aria-hidden="true"
+                className="flex size-5 items-center justify-center rounded-full border border-signal/70 bg-signal/10 text-signal shadow-sm">
+                <ChevronRight
+                  className={cn("size-3.5 transition-transform", profileOpen && "rotate-90")}
+                />
+              </span>
+            </button>
+          )}
         </h2>
         {offerRestore && (
           <div
@@ -899,271 +956,305 @@ export function PersonalPlanView({ userId }: Props) {
             </div>
           </div>
         )}
-        <div className="mt-3 space-y-2">
-          {plans.second ? (
-            <>
-              <SmoothPillTabs
-                surface="page"
-                value={String(activePlan)}
-                onChange={(v: string) => {
-                  setConfirmingDelete(false);
-                  const slot = v === "2" ? 2 : 1;
-                  if (editing) leaveEdit(() => switchPlan(slot));
-                  else switchPlan(slot);
-                }}
-                items={[
-                  { value: "1", label: planNames[0] },
-                  { value: "2", label: planNames[1] ?? "Plan 2" },
-                ]}
-              />
-              {activePlan === 2 && (
-                <div>
-                  <button
-                    type="button"
-                    disabled={editing || deletingPlan}
-                    className="text-xs text-destructive underline disabled:opacity-50"
-                    onClick={() => {
-                      if (confirmingDelete) {
-                        setConfirmingDelete(false);
-                        void deleteSecondPlan();
-                      } else {
-                        setDeletePlanFailed(false);
-                        setConfirmingDelete(true);
-                      }
-                    }}>
-                    {confirmingDelete
-                      ? "Silmek için tekrar dokun"
-                      : "Bu planı sil"}
-                  </button>
-                  {deletePlanFailed && (
-                    <p role="alert" className="mt-1 text-xs text-destructive">
-                      Plan silinemedi. Bağlantını kontrol edip tekrar dene.
-                    </p>
-                  )}
-                </div>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Alerjiler ve istemediğin besinler iki planda ortak.
-              </p>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                disabled={editing}
-                className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
-                onClick={addSecondPlan}>
-                İkinci plan ekle
-              </button>
-              <p className="text-xs text-muted-foreground">
-                Aynı bilgilerle başlar; hedefini ya da aktiviteni değiştirebilirsin.
-              </p>
-            </>
-          )}
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <Field label="Plan adı">
-            <Input
-              className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
-              maxLength={PLAN_NAME_MAX}
-              disabled={!editing}
-              value={shown.name}
-              onInput={(event: Event) =>
-                setDraftField("name", (event.target as HTMLInputElement).value)
-              }
+        {plans.second && (
+          <div className="mt-3">
+            <SmoothPillTabs
+              surface="page"
+              value={String(activePlan)}
+              onChange={(v: string) => {
+                setConfirmingDelete(false);
+                const slot = v === "2" ? 2 : 1;
+                if (editing) leaveEdit(() => switchPlan(slot));
+                else switchPlan(slot);
+              }}
+              items={[
+                { value: "1", label: planNames[0] },
+                { value: "2", label: planNames[1] ?? "Plan 2" },
+              ]}
             />
-          </Field>
-          <Field label="Yaş (yıl)">
-            <NumberInput
-              className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
-              disabled={!editing}
-              value={shown.ageYears}
-              onChange={value => setDraftField("ageYears", value)}
-            />
-          </Field>
-          <Field label="Boy (cm)">
-            <NumberInput
-              className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
-              disabled={!editing}
-              value={shown.heightCm}
-              onChange={value => setDraftField("heightCm", value)}
-            />
-          </Field>
-          <Field label="Kilo (kg)">
-            <NumberInput
-              className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
-              disabled={!editing}
-              value={shown.weightKg}
-              onChange={value => setDraftField("weightKg", value)}
-            />
-          </Field>
-        </div>
-        <ScopeCheck
-          checked={shownScope}
-          disabled={!editing}
-          onChange={value =>
-            setDraft(current => (current ? { ...current, scope: value } : current))
-          }
-        />
-        <div className="mt-3 rounded-lg border border-border">
+          </div>
+        )}
+        {!profileBodyOpen && (
           <button
             type="button"
-            onClick={() => setDefaultsExpanded(!defaultsExpanded)}
-            className="flex w-full cursor-pointer items-center justify-between rounded-lg p-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent active:bg-accent">
-            <span>Varsayılan olarak dolduruldu — istersen değiştir</span>
-            <span
-              aria-hidden="true"
-              className="flex size-5 shrink-0 items-center justify-center rounded-full border border-signal/70 bg-signal/10 text-signal shadow-sm">
-              <ChevronRight
-                className={cn(
-                  "size-3 transition-transform",
-                  defaultsExpanded && "rotate-90",
-                )}
-              />
-            </span>
+            aria-expanded={false}
+            aria-controls="profile-body"
+            onClick={() => setProfileOpen(true)}
+            className="mt-2 block w-full truncate rounded px-1 text-left text-xs text-muted-foreground">
+            {profileSummary}
           </button>
-          <div
-            className={cn(
-              "grid transition-[grid-template-rows] duration-300 ease-out",
-              defaultsExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-            )}>
-            <div className="overflow-hidden">
-              <div
-                className={cn(
-                  "grid grid-cols-2 gap-3 p-2 pt-0 transition-opacity duration-200",
-                  defaultsExpanded
-                    ? "opacity-100 delay-100"
-                    : "pointer-events-none opacity-0",
-                )}>
-                <Field
-                  label="Denklem seçimi"
-                  labelClassName="font-semibold italic text-foreground">
-                  <Select
-                    className={LOCKED_FIELD_CLASS}
+        )}
+        <div
+          id="profile-body"
+          inert={!profileBodyOpen}
+          className={cn(
+            "grid transition-[grid-template-rows] duration-300 ease-out",
+            profileBodyOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+          )}>
+          {/* The global :focus-visible outline sits 4px outside a control; the
+              -mx-1/-mb-1 + px-1/pb-1 pair keeps it inside this clip. */}
+          <div className="-mx-1 -mb-1 overflow-hidden">
+            <div
+              className={cn(
+                "px-1 pb-1 transition-opacity duration-200",
+                profileBodyOpen ? "opacity-100 delay-100" : "pointer-events-none opacity-0",
+              )}>
+              <div className="mt-3 space-y-2">
+                {plans.second ? (
+                  <>
+                    {activePlan === 2 && (
+                      <div>
+                        <button
+                          type="button"
+                          disabled={editing || deletingPlan}
+                          className="text-xs text-destructive underline disabled:opacity-50"
+                          onClick={() => {
+                            if (confirmingDelete) {
+                              setConfirmingDelete(false);
+                              void deleteSecondPlan();
+                            } else {
+                              setDeletePlanFailed(false);
+                              setConfirmingDelete(true);
+                            }
+                          }}>
+                          {confirmingDelete
+                            ? "Silmek için tekrar dokun"
+                            : "Bu planı sil"}
+                        </button>
+                        {deletePlanFailed && (
+                          <p role="alert" className="mt-1 text-xs text-destructive">
+                            Plan silinemedi. Bağlantını kontrol edip tekrar dene.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Alerjiler ve istemediğin besinler iki planda ortak.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={editing}
+                      className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+                      onClick={addSecondPlan}>
+                      İkinci plan ekle
+                    </button>
+                    <p className="text-xs text-muted-foreground">
+                      Aynı bilgilerle başlar; hedefini ya da aktiviteni değiştirebilirsin.
+                    </p>
+                  </>
+                )}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Field label="Plan adı">
+                  <Input
+                    className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
+                    maxLength={PLAN_NAME_MAX}
                     disabled={!editing}
-                    value={shown.equationSex}
-                    onChange={event =>
-                      setDraftField(
-                        "equationSex",
-                        (event.target as HTMLSelectElement).value as
-                          | "female"
-                          | "male",
-                      )
-                    }>
-                    <option value="female">Kadın katsayısı</option>
-                    <option value="male">Erkek katsayısı</option>
-                  </Select>
+                    value={shown.name}
+                    onInput={(event: Event) =>
+                      setDraftField("name", (event.target as HTMLInputElement).value)
+                    }
+                  />
                 </Field>
-                <Field label="Bel (cm), isteğe bağlı">
+                <Field label="Yaş (yıl)">
                   <NumberInput
                     className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
                     disabled={!editing}
-                    value={shown.waistCm ?? ""}
-                    onChange={value => setDraftField("waistCm", value || undefined)}
+                    value={shown.ageYears}
+                    onChange={value => setDraftField("ageYears", value)}
                   />
                 </Field>
-                <div
-                  ref={el => {
-                    sourceReferrerRefs.current["Günlük aktivite seviyesi"] = el;
-                  }}
-                  className={cn(
-                    "rounded transition-colors duration-700",
-                    highlightedReferrer === "Günlük aktivite seviyesi" &&
-                      "jump-star bg-signal/10 ring-2 ring-signal/50",
-                  )}>
-                  <Field
-                    label="Günlük aktivite"
-                    sourceBadge={showSources ? "FAO 2004" : undefined}
-                    onSourceBadgeClick={() =>
-                      jumpToSource("Günlük aktivite seviyesi")
-                    }
-                    info={`${ACTIVITY_INFO_INTRO}\n\n${ACTIVITY_DESCRIPTIONS[shown.activity]}`}>
-                    <Select
-                      className={LOCKED_FIELD_CLASS}
-                      disabled={!editing}
-                      value={shown.activity}
-                      onChange={event =>
-                        setDraftField(
-                          "activity",
-                          (event.target as HTMLSelectElement)
-                            .value as typeof profile.activity,
-                        )
-                      }>
-                      {ACTIVITY_OPTIONS.map(option => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                </div>
-                <Field
-                  label="Hedef"
-                  sourceBadge={showSources ? "NIDDK" : undefined}
-                  onSourceBadgeClick={() =>
-                    jumpToSource("Bazal metabolizma, koruma ve hedef kalorisi")
-                  }>
-                  <Select
-                    className={LOCKED_FIELD_CLASS}
+                <Field label="Boy (cm)">
+                  <NumberInput
+                    className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
                     disabled={!editing}
-                    value={shown.goal}
-                    onChange={event =>
-                      setDraftField(
-                        "goal",
-                        (event.target as HTMLSelectElement).value as PersonalGoal,
-                      )
-                    }>
-                    <option value="maintain">Kilomu korumak</option>
-                    <option value="loss">Kademeli kilo kaybı</option>
-                    <option value="gain">Kilo almak / performans</option>
-                  </Select>
+                    value={shown.heightCm}
+                    onChange={value => setDraftField("heightCm", value)}
+                  />
                 </Field>
-                <p className="col-span-2 text-xs text-muted-foreground">
-                  {/* mr-1 (not just the trailing space) — italic's rightward
-                      slant otherwise reads as running into "yalnızca" with
-                      no visible gap, even though a real space is there. */}
-                  <span className="mr-1 font-semibold italic text-foreground">
-                    Denklem seçimi
-                  </span>
-                  yalnızca enerji tahminindeki biyolojik
-                  katsayıyı belirtir; cinsiyet kimliğinden otomatik olarak
-                  çıkarılmaz.
-                </p>
+                <Field label="Kilo (kg)">
+                  <NumberInput
+                    className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
+                    disabled={!editing}
+                    value={shown.weightKg}
+                    onChange={value => setDraftField("weightKg", value)}
+                  />
+                </Field>
               </div>
+              <ScopeCheck
+                checked={shownScope}
+                disabled={!editing}
+                onChange={value =>
+                  setDraft(current => (current ? { ...current, scope: value } : current))
+                }
+              />
+              <div className="mt-3 rounded-lg border border-border">
+                <button
+                  type="button"
+                  onClick={() => setDefaultsExpanded(!defaultsExpanded)}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-lg p-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent active:bg-accent">
+                  <span>Varsayılan olarak dolduruldu — istersen değiştir</span>
+                  <span
+                    aria-hidden="true"
+                    className="flex size-5 shrink-0 items-center justify-center rounded-full border border-signal/70 bg-signal/10 text-signal shadow-sm">
+                    <ChevronRight
+                      className={cn(
+                        "size-3 transition-transform",
+                        defaultsExpanded && "rotate-90",
+                      )}
+                    />
+                  </span>
+                </button>
+                <div
+                  className={cn(
+                    "grid transition-[grid-template-rows] duration-300 ease-out",
+                    defaultsExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                  )}>
+                  <div className="overflow-hidden">
+                    <div
+                      className={cn(
+                        "grid grid-cols-2 gap-3 p-2 pt-0 transition-opacity duration-200",
+                        defaultsExpanded
+                          ? "opacity-100 delay-100"
+                          : "pointer-events-none opacity-0",
+                      )}>
+                      <Field
+                        label="Denklem seçimi"
+                        labelClassName="font-semibold italic text-foreground">
+                        <Select
+                          className={LOCKED_FIELD_CLASS}
+                          disabled={!editing}
+                          value={shown.equationSex}
+                          onChange={event =>
+                            setDraftField(
+                              "equationSex",
+                              (event.target as HTMLSelectElement).value as
+                                | "female"
+                                | "male",
+                            )
+                          }>
+                          <option value="female">Kadın katsayısı</option>
+                          <option value="male">Erkek katsayısı</option>
+                        </Select>
+                      </Field>
+                      <Field label="Bel (cm), isteğe bağlı">
+                        <NumberInput
+                          className={cn("h-9 text-sm", LOCKED_FIELD_CLASS)}
+                          disabled={!editing}
+                          value={shown.waistCm ?? ""}
+                          onChange={value => setDraftField("waistCm", value || undefined)}
+                        />
+                      </Field>
+                      <div
+                        ref={el => {
+                          sourceReferrerRefs.current["Günlük aktivite seviyesi"] = el;
+                        }}
+                        className={cn(
+                          "rounded transition-colors duration-700",
+                          highlightedReferrer === "Günlük aktivite seviyesi" &&
+                            "jump-star bg-signal/10 ring-2 ring-signal/50",
+                        )}>
+                        <Field
+                          label="Günlük aktivite"
+                          sourceBadge={showSources ? "FAO 2004" : undefined}
+                          onSourceBadgeClick={() =>
+                            jumpToSource("Günlük aktivite seviyesi")
+                          }
+                          info={`${ACTIVITY_INFO_INTRO}\n\n${ACTIVITY_DESCRIPTIONS[shown.activity]}`}>
+                          <Select
+                            className={LOCKED_FIELD_CLASS}
+                            disabled={!editing}
+                            value={shown.activity}
+                            onChange={event =>
+                              setDraftField(
+                                "activity",
+                                (event.target as HTMLSelectElement)
+                                  .value as typeof profile.activity,
+                              )
+                            }>
+                            {ACTIVITY_OPTIONS.map(option => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                      </div>
+                      <Field
+                        label="Hedef"
+                        sourceBadge={showSources ? "NIDDK" : undefined}
+                        onSourceBadgeClick={() =>
+                          jumpToSource("Bazal metabolizma, koruma ve hedef kalorisi")
+                        }>
+                        <Select
+                          className={LOCKED_FIELD_CLASS}
+                          disabled={!editing}
+                          value={shown.goal}
+                          onChange={event =>
+                            setDraftField(
+                              "goal",
+                              (event.target as HTMLSelectElement).value as PersonalGoal,
+                            )
+                          }>
+                          {(Object.keys(GOAL_LABELS) as PersonalGoal[]).map(goal => (
+                            <option key={goal} value={goal}>
+                              {GOAL_LABELS[goal]}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <p className="col-span-2 text-xs text-muted-foreground">
+                        {/* mr-1 (not just the trailing space) — italic's rightward
+                            slant otherwise reads as running into "yalnızca" with
+                            no visible gap, even though a real space is there. */}
+                        <span className="mr-1 font-semibold italic text-foreground">
+                          Denklem seçimi
+                        </span>
+                        yalnızca enerji tahminindeki biyolojik
+                        katsayıyı belirtir; cinsiyet kimliğinden otomatik olarak
+                        çıkarılmaz.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {editing && draftErrors.length > 0 && (
+                <ul role="alert" className="mt-3 space-y-0.5 text-xs text-signal">
+                  {draftErrors.map(error => (
+                    <li key={error}>{error}</li>
+                  ))}
+                </ul>
+              )}
+              {editing && (
+                <div className="mt-3 flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      closeDraft();
+                      backEntry.drop();
+                    }}>
+                    Vazgeç
+                  </Button>
+                  <Button
+                    type="button"
+                    className="flex-1"
+                    disabled={draftErrors.length > 0}
+                    onClick={() => {
+                      saveDraft();
+                      backEntry.drop();
+                    }}>
+                    Kaydet
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>
-        {editing && draftErrors.length > 0 && (
-          <ul role="alert" className="mt-3 space-y-0.5 text-xs text-signal">
-            {draftErrors.map(error => (
-              <li key={error}>{error}</li>
-            ))}
-          </ul>
-        )}
-        {editing && (
-          <div className="mt-3 flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => {
-                closeDraft();
-                backEntry.drop();
-              }}>
-              Vazgeç
-            </Button>
-            <Button
-              type="button"
-              className="flex-1"
-              disabled={draftErrors.length > 0}
-              onClick={() => {
-                saveDraft();
-                backEntry.drop();
-              }}>
-              Kaydet
-            </Button>
-          </div>
-        )}
       </section>
 
       {userId && !editing && (

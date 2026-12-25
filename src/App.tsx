@@ -201,11 +201,9 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
       //  - header: eyebrow+h1 (as elsewhere) + a 2-line wrapped description
       //    paragraph, unique to this section.
       //  - "Profil" card (rounded-lg border p-3 — NOT p-4, this one's
-      //    narrower than the others): collapsed to a single block rather
-      //    than mimicking its 2x2 field grid + warning line + default-open
-      //    sub-panel individually — see the height comment further down for
-      //    why that block's exact px height still keeps the card's own
-      //    top/bottom edges pinned to their real, measured position.
+      //    narrower than the others): it opens folded, so just its heading
+      //    row and one summary line (see the comment at the card below).
+      //    The "Kilo takibi" card under it is not mirrored.
       //  - "Önerilmesin" / "Alerjen grubu hariç tut": both
       //    DropdownChevronButton disclosures, both collapsed by default —
       //    each is just its own rounded-lg border p-3 header bar.
@@ -244,15 +242,16 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
                 badge hidden its px-1 still applies, shifting the text 4px
                 right of a plain text-sm heading. Without it here, "Profil"
                 visibly jumps left when the real component mounts. */}
-            <h2 className="px-1 text-sm font-semibold">Profil</h2>
-            {/* Simplified to one block instead of mimicking every field/
-                sub-panel row individually — but its height (411px) is not a
-                guess: card top-to-bottom measured live at 467px, minus p-3
-                padding (12 top + 12 bottom) and the "Profil" heading's own
-                20px + mt-3 (12px) gap, so the card's total footprint still
-                lands exactly where the real one does, only the inside is
-                coarser. */}
-            <LoadingBlock className="mt-3 h-[411px] w-full rounded-lg" />
+            {/* The real card opens folded: the heading row is h-8 (its Düzenle
+                button and fold toggle), then the one-line text-xs summary
+                (mt-2, 16px line). A second plan adds its switcher above the
+                summary, which this placeholder doesn't guess at. */}
+            <div className="flex h-8 items-center">
+              <h2 className="px-1 text-sm font-semibold">Profil</h2>
+            </div>
+            <div className="mt-2 flex h-4 items-center px-1">
+              <LoadingBlock className="h-3 w-48 rounded" />
+            </div>
           </section>
 
           <section className="rounded-lg border border-border p-3">
