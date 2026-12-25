@@ -9,9 +9,9 @@ This MVP is the capture half, and nothing else.
 
 ## Status (2026-12-25)
 
-The capture half is built on branch `feature/weight-log`: migration `33` is applied to Supabase (2026-12-25) and a
-local live QATEST passed; it is not committed and not deployed (migration `33` must be applied in any other
-environment before the code is deployed there). `DEC-025`–`DEC-030` stay `BLOCKED`.
+The capture half shipped 2026-12-25 and is deployed (merge `2a59403`); migration `33` is applied to the live
+Supabase project, and a local live QATEST passed (migration `33` must be applied in any other environment before
+the code runs there). `DEC-025`–`DEC-030` stay `BLOCKED`.
 
 - "Kilo takibi" card in Kişisel Plan (hidden while the profile is being edited and when signed out): add an
   entry (date, weight, optional waist), history sheet with weight and waist charts, edit and delete.

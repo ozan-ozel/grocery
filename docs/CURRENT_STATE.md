@@ -8,24 +8,20 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-Finish the weight log ("Kilo takibi"): built on `feature/weight-log`, migration 33 applied and a local QATEST
-passed; the commit and the deploy remain.
+The weight log ("Kilo takibi") is deployed; one phone check of its last fixes remains.
 The owner's signed-in phone check of earlier features (open item 1) is still pending.
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-25):** branch `feature/weight-log`, HEAD = `master` = `origin/master` =
-  `9d69db0`; the weight-log code and docs are all uncommitted, next to the usual `.serena/project.yml` change
-  (not part of the feature). Production runs `88bc703` (`/api/keep-alive`); everything after it on `master` is
-  docs only, so all code on `master` is deployed.
-- **In progress — weight log:** built; `supabase/33-weight-entries.sql` **applied to Supabase 2026-12-25**; a local
+- **Repo (verified with git, 2026-12-25):** branch `docs/weight-log-shipped`, HEAD = `master` = `origin/master` =
+  `2a59403`; uncommitted: this status update and the usual `.serena/project.yml` change. Production runs
+  `2a59403` (`/api/keep-alive`), so all code on `master` is deployed.
+- **Shipped and deployed 2026-12-25 — weight log:** `supabase/33-weight-entries.sql` **applied to Supabase**; a local
   live QATEST **passed** (entries, plan sync, a stale profile PUT ignored, plan-2 isolation, deleting plan 2 clears
   its entries). A final review's fixes followed (a failed entry stays pending per plan and is resent, conditional plan-2
-  sync); those fixes are build-checked but not exercised live. **Not committed,
-  not deployed.** What it does: [`architecture.md`](architecture.md) § Personal meal planning → Weight log; plan:
-  [`2026-12-25-weight-log.md`](superpowers/plans/2026-12-25-weight-log.md). **Migration 33 must be applied in
-  Supabase before this code is deployed** — done for the live database; still true for any other environment,
-  where every profile save returns 502 without it.
+  sync); those fixes are build-checked but not exercised live. What it does: [`architecture.md`](architecture.md) § Personal meal planning → Weight log; plan:
+  [`2026-12-25-weight-log.md`](superpowers/plans/2026-12-25-weight-log.md). Any other environment needs migration 33
+  before this code runs there (every profile save returns 502 without it).
 - **Shipped and deployed since 2026-12-23:** plan draft restore, the "Yeni sürüm hazır" update bar, cross-device
   scope attestation, the "Yedim" eaten flag (migrations 31 and 32 applied live), Evdekiler with its slot filter
   and "Listeye ekle" (owner-tested on a phone), splash without logo and with a dark-theme fade, the macro card's
@@ -80,9 +76,8 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Next Step
 
-Commit and merge `feature/weight-log`, then deploy (`.vercelignore` is already restored). After the deploy,
-check on a phone a plan-2 Kaydet that changes goal and weight together (the conditional plan-2 sync was not
-exercised live). Open item 1 can be tested on a phone any time.
+On a phone, check a plan-2 Kaydet that changes goal and weight together, then reload: both must stay (the
+conditional plan-2 sync was not exercised live). Open item 1 can be tested on a phone any time.
 
 ## Constraints and decisions that affect continuation
 

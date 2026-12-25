@@ -16,7 +16,7 @@
 
 ## Body composition
 	
-	Create a single mvp scope feature for this. - SCOPED, see docs/mvp-scope/body-composition-mvp.md; capture half (weight log) built on branch feature/weight-log 2026-12-25, migration 33 applied and local QATEST passed, not committed or deployed
+	Create a single mvp scope feature for this. - SCOPED, see docs/mvp-scope/body-composition-mvp.md; capture half (weight log) shipped and deployed 2026-12-25 (migration 33 applied live)
 	Until weight tracking exists, targets carry a "starting estimate" note (DEC-020 posture, 2026-10-28)
 
 ## Macros - MVP, done in individualization - SCOPED, see docs/mvp-scope/macros-mvp.md

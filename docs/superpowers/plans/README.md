@@ -38,7 +38,7 @@ on the checkboxes.
 | [2026-09-23-meal-plan-protein-target-consumer.md](2026-09-23-meal-plan-protein-target-consumer.md) | 2026-09-23 | `SHIPPED` | MealContainer.tsx header shows per-slot protein target band; DEC-033 spec in nutrition-curriculum/09_HANDOFF_SPECS/ |
 | [2026-12-22-two-personal-plans.md](2026-12-22-two-personal-plans.md) | 2026-12-22 | `SHIPPED` | shipped 2026-12-22, migration 30 applied; QATEST passed on local dev against the live database |
 | [2026-12-23-evdekiler.md](2026-12-23-evdekiler.md) | 2026-12-23 | `SHIPPED` | "Evdekiler" tab in the Yemekler sheet (`DEC-065`); spec in [`docs/superpowers/specs/2026-12-23-evdekiler-design.md`](../specs/2026-12-23-evdekiler-design.md). Merged to `master` and deployed 2026-12-23 with the follow-up (slot filter and "Listeye ekle", see the spec); tested by the owner on a phone 2026-12-24 |
-| [2026-12-25-weight-log.md](2026-12-25-weight-log.md) | 2026-12-25 | `IN_PROGRESS` | Built on branch `feature/weight-log`; migration 33 applied (2026-12-25), local live QATEST passed; not committed, not deployed. Spec in [`docs/superpowers/specs/2026-12-25-weight-log-design.md`](../specs/2026-12-25-weight-log-design.md) |
+| [2026-12-25-weight-log.md](2026-12-25-weight-log.md) | 2026-12-25 | `SHIPPED` | Shipped 2026-12-25 (merge `2a59403`, deployed); migration 33 applied live, local live QATEST passed. Spec in [`docs/superpowers/specs/2026-12-25-weight-log-design.md`](../specs/2026-12-25-weight-log-design.md) |
 
 ## Status vocabulary
 
