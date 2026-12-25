@@ -278,7 +278,7 @@ moment (uncommitted changes and all — the CLI deploys the filesystem, not a gi
 `scripts/deploy.mjs` runs `vercel` with `--build-env APP_COMMIT=<sha>` and `--env APP_COMMIT=<sha>`, where `<sha>` is
 `git rev-parse --short HEAD` plus `-dirty` when the working tree has changes (the CLI ships the filesystem, so
 that is what "dirty" means). Extra args pass through; `--dry-run` prints the command without deploying. **Which
-commit is live:** the muted "Sürüm <sha>" line at the bottom of Settings, or `commit` in the public
+commit is live:** the muted "Sürüm <sha> · <build time>" line at the bottom of Settings (beside **Güncellemeleri denetle**), or `commit` in the public
 `GET /api/keep-alive` JSON (`null` if the deploy did not go through the script; the client shows `dev` locally).
 Bare `npx vercel [--prod]` still works but is unstamped. **Pushing or
 merging to `master` never deploys** — a merged change is not live until someone runs `npm run deploy:prod`, and a

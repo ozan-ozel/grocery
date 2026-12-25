@@ -13,13 +13,17 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-25):** `master` = `origin/master` = `594a13e`; uncommitted: this status
-  update and the usual `.serena/project.yml` change. Production runs the code of `594a13e`, deployed before its
-  commit and so stamped `9b1a100-dirty` by `/api/keep-alive`; all code on `master` is deployed.
+- **Repo (verified with git, 2026-12-25):** branch `fix/profile-overwrite-focus-rings`, HEAD = `master` =
+  `origin/master` = `fb41e08`; uncommitted: the branch's work below, this status update and the usual
+  `.serena/project.yml` change. Production runs that uncommitted work, stamped `fb41e08-dirty` by
+  `/api/keep-alive`.
 - **Shipped and deployed 2026-12-25 — polish after the weight log:** a foldable Profil card on Kişisel Plan, four
   earlier entries beside the weight chart, a confirm before an entry overwrites another on the same day, unclipped
   focus rings in the weight sheets, and loading skeletons matched to their pages (a Kilo takibi skeleton; Besin
-  Değerleri follows the URL's scope; Kişisel Plan and Yemek Planı spacing). Build-checked; not checked live.
+  Değerleri follows the URL's scope; Kişisel Plan and Yemek Planı spacing). Then: the profile Kaydet asks before
+  replacing a different entry for today, focus rings unclipped in five more sheets, a "Güncellemeleri denetle"
+  row with the build time in Settings, and `interest-cohort` dropped from the Permissions-Policy header (gone on
+  production). Build-checked; not checked live.
 - **Shipped and deployed 2026-12-25 — weight log:** `supabase/33-weight-entries.sql` **applied to Supabase**; a local
   live QATEST **passed** (entries, plan sync, a stale profile PUT ignored, plan-2 isolation, deleting plan 2 clears
   its entries). A final review's fixes followed (a failed entry stays pending per plan and is resent, conditional plan-2
@@ -75,8 +79,6 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
    checkpoint [09-21-01](session-checkpoints/2026-09-21-01-meal-plan-cards-clear-undo.md).
 10. **Stale pointers in historical records, left alone on purpose** (old `SESSION_FOLLOWUP.md` name, retired
     architecture headings); they are snapshots.
-11. **Unrecognised `interest-cohort` in the Permissions-Policy header** (`vercel.json`) logs a console warning on
-    production; harmless, removable in one line with the next deploy.
 
 ## Next Step
 

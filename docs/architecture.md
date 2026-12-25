@@ -355,7 +355,8 @@ it was removed as dead code (the old, now-historical `docs/archive/roadmap.md` #
   keeps its own chunks; `src/lib/swUpdate.ts` notices the waiting worker (also re-checking when the app returns to
   the foreground) and `UpdateBar` shows "Yeni sürüm hazır" above the bottom nav. **Yenile** posts `SKIP_WAITING`,
   and the page reloads on `controllerchange`; **Sonra** hides the bar until the next load. A first install on a
-  device shows no bar.
+  device shows no bar. Settings' **Güncellemeleri denetle** (`checkForUpdate`) asks for a new `sw.js` at once and
+  says what it found; with a version already waiting it reloads into it.
 - **Who is signed in while offline:** when `/api/auth-session` can't be reached (or takes over 6 s) and a cached list
   exists, `useAuth` returns the remembered user as `offline`. Until the server confirms that identity, `apiFetch` holds
   reads and fails writes, only the shopping list is shown, and nothing is sent. A different user or a 401 drops the
@@ -551,7 +552,9 @@ Client: `src/lib/weightLog.ts`; `applyPlanMeasurement` in `useMealPersonalizatio
 cache from a write response without scheduling a profile save. UI: `WeightLogCard` in Kişisel Plan (hidden
 while editing or signed out; the latest entry, the four before it listed beside a 30-day chart), `WeightEntrySheet`, `WeightHistorySheet`, `WeightChart` (hand-drawn SVG). A
 **Kaydet** that changes the weight, or sets a new waist, also writes today's entry (retried once after 1.5 s,
-because the profile or plan 2 may not be stored yet). If both tries fail the entry stays pending (in memory, one slot
+because the profile or plan 2 may not be stored yet). When the log, as the Kilo takibi card last loaded it, already
+has a different entry for today, Kaydet first asks "Üzerine yazılsın mı?" (Vazgeç / Üzerine yaz); the leave
+dialog's Kaydet does not ask. If both tries fail the entry stays pending (in memory, one slot
 per plan, so a Kaydet on the other plan never drops it) and is resent by the entry banner's "Tekrar dene" and by
 the profile banner's "Tekrar dene"; a later Kaydet on the same plan supersedes it, carrying over an unsent waist
 for the same day. "Bu planı sil" stops a pending plan-2 retry, clears plan 2's log, and drops the pending plan-2

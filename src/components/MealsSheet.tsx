@@ -441,7 +441,7 @@ function MealsSheetBody({
               is what gives when the keyboard shrinks the sheet, and a scroll
               that hits its end must not chain into the sheet drag or the page
               behind. */}
-          <div className="min-h-0 max-h-[28rem] space-y-2 overflow-y-auto overscroll-contain">
+          <div className="-m-1 min-h-0 max-h-[28rem] space-y-2 overflow-y-auto overscroll-contain p-1">
             {body}
           </div>
         </>

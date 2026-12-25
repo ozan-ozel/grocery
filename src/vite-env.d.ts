@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 declare const __APP_COMMIT__: string;
+declare const __APP_BUILD_TIME__: string;
 
 declare module "snowball-stemmers" {
   export interface SnowballStemmer {

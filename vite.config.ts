@@ -52,7 +52,11 @@ export default defineConfig({
   // to preact/compat, which is what lets shadcn + Radix run on Preact.
   plugins: [preact(), tailwindcss(), serviceWorker()],
   // Commit stamped by scripts/deploy.mjs (--build-env APP_COMMIT); "dev" otherwise.
-  define: { __APP_COMMIT__: JSON.stringify(process.env.APP_COMMIT || "dev") },
+  // __APP_BUILD_TIME__: when this bundle was built, shown beside it in Ayarlar.
+  define: {
+    __APP_COMMIT__: JSON.stringify(process.env.APP_COMMIT || "dev"),
+    __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
   },

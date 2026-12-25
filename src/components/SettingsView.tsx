@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { checkForUpdate, type UpdateCheck } from "@/lib/swUpdate";
 import { LogOut, Trash2 } from "lucide-react";
 import { ConfirmModal } from "./ConfirmModal";
 import { DeleteAccountFlow, type DeleteFeedback } from "./DeleteAccountFlow";
@@ -100,9 +102,7 @@ export function SettingsView({
         </button>
       </div>
 
-      <p className="text-center text-xs text-muted-foreground">
-        Sürüm {__APP_COMMIT__}
-      </p>
+      <UpdateCheckRow />
 
       {deletingAccount && (
         <DeleteAccountFlow
@@ -128,6 +128,50 @@ export function SettingsView({
           onCancel={() => setConfirmingSignOut(false)}
         />
       )}
+    </div>
+  );
+}
+
+const UPDATE_STATUS: Record<UpdateCheck | "checking", string> = {
+  checking: "Denetleniyor…",
+  found: "Yeni sürüm bulundu, hazırlanıyor.",
+  current: "Güncel sürümü kullanıyorsun.",
+  failed: "Denetlenemedi. Bağlantını kontrol et.",
+};
+
+// The running version (its commit and build time) and a button that looks
+// for a newer one now (src/lib/swUpdate.ts). The app also looks by itself each
+// time it comes back to the foreground.
+function UpdateCheckRow() {
+  const [status, setStatus] = useState<UpdateCheck | "checking" | null>(null);
+  const built = new Date(__APP_BUILD_TIME__).toLocaleString("tr-TR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  return (
+    <div className="flex items-center gap-3 px-1">
+      <div className="min-w-0 flex-1 text-xs text-muted-foreground">
+        <p className="truncate">
+          Sürüm {__APP_COMMIT__} · {built}
+        </p>
+        {status && (
+          <p role="status" className="mt-0.5">
+            {UPDATE_STATUS[status]}
+          </p>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="shrink-0"
+        disabled={status === "checking"}
+        onClick={async () => {
+          setStatus("checking");
+          setStatus(await checkForUpdate());
+        }}>
+        Güncellemeleri denetle
+      </Button>
     </div>
   );
 }

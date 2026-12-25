@@ -48,6 +48,7 @@ import {
   clearPlanTwoEntries,
   localToday,
   saveWeightEntry,
+  type WeightEntry,
   type WeightWriteResult,
 } from "@/lib/weightLog";
 import { WeightLogCard } from "@/components/WeightLogCard";
@@ -293,6 +294,13 @@ export function PersonalPlanView({ userId }: Props) {
   const entryWriteFailed = entryFailedSlots.length > 0;
   // Bumped after that write lands, so the Kilo takibi card reloads its list.
   const [weightLogVersion, setWeightLogVersion] = useState(0);
+  // The active plan's weight entries as the Kilo takibi card last had them.
+  const [loggedEntries, setLoggedEntries] = useState<{
+    plan: PlanSlot;
+    entries: WeightEntry[];
+  } | null>(null);
+  // Kaydet asked first because it would replace today's entry.
+  const [confirmingOverwrite, setConfirmingOverwrite] = useState(false);
   // "Bu planı sil" empties plan 2's log first; set while that runs / if it failed.
   const [deletingPlan, setDeletingPlan] = useState(false);
   const [deletePlanFailed, setDeletePlanFailed] = useState(false);
@@ -309,6 +317,8 @@ export function PersonalPlanView({ userId }: Props) {
   // show the draft; nothing is saved until "Kaydet".
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
   const editing = draft !== null;
+  // Any edit after Kaydet asked drops the question.
+  useEffect(() => setConfirmingOverwrite(false), [draft]);
   // Profil starts folded to a one-line summary, so Kilo takibi and the targets
   // sit near the top; editing always shows it, and folds back to this after.
   const [profileOpen, setProfileOpen] = useState(false);
@@ -389,23 +399,43 @@ export function PersonalPlanView({ userId }: Props) {
     );
   }
 
+  // The entry a Kaydet of the draft would log: a changed weight (or a waist
+  // changed to a number), for this plan, dated today, so the series and the
+  // plan weight agree. null when nothing would be logged.
+  function draftEntry(): PendingEntry | null {
+    if (!draft || !userId) return null;
+    const weightChanged = draft.body.weightKg !== profile.weightKg;
+    const waistChanged =
+      typeof draft.body.waistCm === "number" && draft.body.waistCm !== profile.waistCm;
+    if (!weightChanged && !waistChanged) return null;
+    return {
+      plan: activePlan,
+      measuredOn: localToday(),
+      weightKg: draft.body.weightKg,
+      ...(waistChanged ? { waistCm: draft.body.waistCm } : {}),
+    };
+  }
+
+  // Today's entry the draft's Kaydet would replace, if the log has one (as the
+  // Kilo takibi card last loaded it) with a different value.
+  function replacedTodayEntry(): WeightEntry | null {
+    const entry = draftEntry();
+    if (!entry || loggedEntries?.plan !== activePlan) return null;
+    const existing = loggedEntries.entries.find(e => e.measuredOn === entry.measuredOn);
+    if (!existing) return null;
+    const sameWeight = existing.weightKg === entry.weightKg;
+    const sameWaist = entry.waistCm === undefined || existing.waistCm === entry.waistCm;
+    return sameWeight && sameWaist ? null : existing;
+  }
+
+  const replaced = editing ? replacedTodayEntry() : null;
+
   function saveDraft() {
     if (draft) {
       savePlanBody(draft.body);
       if (draft.scope !== outOfScope) setOutOfScope(draft.scope);
-      // A changed weight (or a waist changed to a number) is logged for this
-      // plan, dated today, so the series and the plan weight agree.
-      const weightChanged = draft.body.weightKg !== profile.weightKg;
-      const waistChanged =
-        typeof draft.body.waistCm === "number" && draft.body.waistCm !== profile.waistCm;
-      if (userId && (weightChanged || waistChanged)) {
-        sendEntry({
-          plan: activePlan,
-          measuredOn: localToday(),
-          weightKg: draft.body.weightKg,
-          ...(waistChanged ? { waistCm: draft.body.waistCm } : {}),
-        });
-      }
+      const entry = draftEntry();
+      if (entry) sendEntry(entry);
     }
     closeDraft();
   }
@@ -1228,7 +1258,33 @@ export function PersonalPlanView({ userId }: Props) {
                   ))}
                 </ul>
               )}
-              {editing && (
+              {editing && confirmingOverwrite && replaced && (
+                <div role="alert" className="mt-3 rounded-lg border border-border bg-card p-3">
+                  <p className="text-sm">
+                    Bugün için {formatMeasure(replaced.weightKg)} kg kaydın var. Üzerine
+                    yazılsın mı? Eski kayıt silinir.
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => setConfirmingOverwrite(false)}>
+                      Vazgeç
+                    </Button>
+                    <Button
+                      type="button"
+                      className="flex-1"
+                      onClick={() => {
+                        saveDraft();
+                        backEntry.drop();
+                      }}>
+                      Üzerine yaz
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {editing && !(confirmingOverwrite && replaced) && (
                 <div className="mt-3 flex gap-2">
                   <Button
                     type="button"
@@ -1245,6 +1301,12 @@ export function PersonalPlanView({ userId }: Props) {
                     className="flex-1"
                     disabled={draftErrors.length > 0}
                     onClick={() => {
+                      // Replacing today's entry is asked first, as in the
+                      // entry sheet.
+                      if (replaced) {
+                        setConfirmingOverwrite(true);
+                        return;
+                      }
                       saveDraft();
                       backEntry.drop();
                     }}>
@@ -1265,6 +1327,7 @@ export function PersonalPlanView({ userId }: Props) {
           onMeasured={(weightKg, waistCm) =>
             applyPlanMeasurement(activePlan, weightKg, waistCm)
           }
+          onEntries={entries => setLoggedEntries({ plan: activePlan, entries })}
         />
       )}
 

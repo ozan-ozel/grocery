@@ -19,6 +19,9 @@ type Props = {
   planWeightKg: number;
   // Every write returns the plan's new values; the caller stores them.
   onMeasured: (weightKg: number, waistCm: number | null) => void;
+  // The plan's entries each time they load or change, so the profile's Kaydet
+  // can ask before it replaces today's entry.
+  onEntries?: (entries: WeightEntry[]) => void;
 };
 
 const RECENT_DAYS = 30;
@@ -33,7 +36,7 @@ function dayNumber(date: string): number {
 // "Kilo takibi" on Kişisel Plan: the plan's latest entry, the few before it
 // beside a small chart of the last 30 days, and the entry button. Tapping the
 // card opens the history.
-export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
+export function WeightLogCard({ plan, planWeightKg, onMeasured, onEntries }: Props) {
   // null while loading.
   const [entries, setEntries] = useState<WeightEntry[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -56,6 +59,10 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured }: Props) {
       cancelled = true;
     };
   }, [plan, reload]);
+
+  useEffect(() => {
+    if (entries) onEntries?.(entries);
+  }, [entries]);
 
   function applyResult(result: WeightWriteResult) {
     setEntries(result.entries);
