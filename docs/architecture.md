@@ -550,11 +550,11 @@ three times); a profile `PUT` landing in between is never reverted. Plan 1 patch
 
 Client: `src/lib/weightLog.ts`; `applyPlanMeasurement` in `useMealPersonalization` updates the store and device
 cache from a write response without scheduling a profile save. UI: `WeightLogCard` in Kişisel Plan (hidden
-while editing or signed out; the latest entry, the four before it listed beside a 30-day chart), `WeightEntrySheet`, `WeightHistorySheet`, `WeightChart` (hand-drawn SVG). A
+while editing or signed out; the latest entry, the four before it listed beside a 30-day chart, or "Son 30 günde kayıt yok" when that window is empty), `WeightEntrySheet`, `WeightHistorySheet`, `WeightChart` (hand-drawn SVG). A
 **Kaydet** that changes the weight, or sets a new waist, also writes today's entry (retried once after 1.5 s,
 because the profile or plan 2 may not be stored yet). When the log, as the Kilo takibi card last loaded it, already
 has a different entry for today, Kaydet first asks "Üzerine yazılsın mı?" (Vazgeç / Üzerine yaz); the leave
-dialog's Kaydet does not ask. If both tries fail the entry stays pending (in memory, one slot
+dialog's Kaydet keeps edit mode open and asks the same question. If both tries fail the entry stays pending (in memory, one slot
 per plan, so a Kaydet on the other plan never drops it) and is resent by the entry banner's "Tekrar dene" and by
 the profile banner's "Tekrar dene"; a later Kaydet on the same plan supersedes it, carrying over an unsent waist
 for the same day. "Bu planı sil" stops a pending plan-2 retry, clears plan 2's log, and drops the pending plan-2

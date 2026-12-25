@@ -244,6 +244,12 @@ const GOAL_LABELS: Record<PersonalGoal, string> = {
 const PROFILE_BODY_REFERRERS = new Set(["Günlük aktivite seviyesi"]);
 
 type PendingEntry = Parameters<typeof saveWeightEntry>[0];
+
+// A stable ref callback (so it runs once, when the element mounts): brings the
+// overwrite question into view, e.g. after the leave dialog's Kaydet asked it.
+function revealOnMount(el: HTMLElement | null) {
+  el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
 type PlanSlot = PendingEntry["plan"];
 type EntrySlot = { pending: PendingEntry | null; seq: number; timer: number | undefined };
 
@@ -849,6 +855,13 @@ export function PersonalPlanView({ userId }: Props) {
               cancel?.();
               return;
             }
+            if (replaced) {
+              // Replacing today's entry is asked first here too: stay in edit
+              // mode with the question shown where Kaydet was.
+              cancel?.();
+              setConfirmingOverwrite(true);
+              return;
+            }
             saveDraft();
             proceed();
           }}
@@ -1259,7 +1272,10 @@ export function PersonalPlanView({ userId }: Props) {
                 </ul>
               )}
               {editing && confirmingOverwrite && replaced && (
-                <div role="alert" className="mt-3 rounded-lg border border-border bg-card p-3">
+                <div
+                  ref={revealOnMount}
+                  role="alert"
+                  className="mt-3 rounded-lg border border-border bg-card p-3">
                   <p className="text-sm">
                     Bugün için {formatMeasure(replaced.weightKg)} kg kaydın var. Üzerine
                     yazılsın mı? Eski kayıt silinir.
