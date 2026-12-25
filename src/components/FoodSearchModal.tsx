@@ -115,7 +115,7 @@ export function FoodSearchModal({
               is what gives when the keyboard shrinks the sheet, and a
               scroll that hits its end must not chain into the sheet drag
               or the page behind. */}
-          <div className="mb-3 min-h-0 max-h-96 space-y-2 overflow-y-auto overscroll-contain">
+          <div className="-mx-1 -mt-1 mb-2 min-h-0 max-h-96 space-y-2 overflow-y-auto overscroll-contain p-1">
             {results.length === 0 ? (
               <div className="py-8 text-center text-sm text-muted-foreground">
                 "{query.trim()}" ile eşleşen yemek yok

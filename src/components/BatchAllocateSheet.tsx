@@ -54,7 +54,7 @@ export function BatchAllocateSheet({
   return (
     <BottomSheet title="Partiden ekle" titleId="batch-allocate-sheet-title" onClose={onClose}>
       <p className="-mt-2 mb-3 shrink-0 text-xs text-muted-foreground">{subtitle}</p>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2">
+      <div className="-m-1 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-1 pb-2">
         {offered.length === 0 && (
           <p className="py-2 text-sm text-muted-foreground">
             Eklenecek kalan parti yok. Yemek Planı'ndaki "Toplu Hazırlıklar" satırından yeni
