@@ -9,6 +9,8 @@ import { ActivityDetailFields } from "@/components/ActivityDetailFields";
 import {
   computeDetailedPal,
   formatPal,
+  roundPal,
+  sessionFluidMl,
   type ActivityDetail,
 } from "@/lib/activityEnergy";
 import {
@@ -184,6 +186,17 @@ const KRAUSE_APPX10_SOURCE: Source = {
   badge: "Krause Ek 10",
 };
 const DETAIL_SOURCE_FEATURE = "Günlük yaşam ve spor (ayrıntılı yol)";
+// During-exercise fluid (DEC-047), shown only with "Sporlarımı gir" sports.
+const ACSM_2007_SOURCE: Source = {
+  label: "Sawka ve ark., ACSM pozisyon bildirgesi: egzersiz ve sıvı yerine koyma (2007)",
+  href: "https://pubmed.ncbi.nlm.nih.gov/17277604/",
+  badge: "ACSM 2007",
+};
+const SN4_FLUID_SOURCE: Source = {
+  label: "Jeukendrup & Gleeson, Sport Nutrition, 4. Baskı (2025), 9. bölüm, s. 330: egzersizde sıvı önerileri",
+  badge: "SN4",
+};
+const FLUID_SOURCE_FEATURE = "Spor sırasında sıvı";
 const USDA_FDC_SOURCE: Source = {
   label: "USDA ARS, FoodData Central (kamu malı, CC0)",
   href: "https://fdc.nal.usda.gov/",
@@ -231,6 +244,10 @@ const SOURCE_GROUPS: { feature: string; sources: Source[] }[] = [
     sources: [KRAUSE_SOURCE, DRI_SOURCE],
   },
   {
+    feature: FLUID_SOURCE_FEATURE,
+    sources: [ACSM_2007_SOURCE, SN4_FLUID_SOURCE],
+  },
+  {
     // Not cited anywhere else on this page (no referrer anchor), so its
     // badges render as plain labels, not jump buttons.
     feature: "Besin değerleri",
@@ -256,6 +273,7 @@ const REFERRER_EXACT_BADGES: Record<string, Set<string>> = {
   "Protein, yağ, karbonhidrat ve lif aralıkları": new Set(["DRI"]),
   "BMI ve bel çevresi bağlamı": new Set(["Endotext"]),
   "Su ihtiyacı (temel sıvı)": new Set(["Krause"]),
+  [FLUID_SOURCE_FEATURE]: new Set(["ACSM 2007"]),
 };
 
 type Props = { userId: string | null };
@@ -1713,7 +1731,16 @@ export function PersonalPlanView({ userId }: Props) {
       {shownTargets && !shownScope && (
         <TargetSummary
           targets={shownTargets}
-          activity={activityLabel(shown.activity)}
+          activity={
+            shownTargets.activityBreakdown
+              ? `Aktivite katsayısı ${formatPal(shownTargets.activityBreakdown.totalPal)}`
+              : activityLabel(shown.activity)
+          }
+          activityBadge={
+            shownTargets.activityBreakdown
+              ? { label: "Krause s. 25", feature: DETAIL_SOURCE_FEATURE }
+              : { label: "FAO 2004", feature: "Günlük aktivite seviyesi" }
+          }
           showSources={showSources}
           highlightedTarget={highlightedTarget}
           onJumpToSource={jumpToSource}
@@ -1961,17 +1988,70 @@ function ActivityBreakdownLine({
   breakdown: NonNullable<PersonalTargets["activityBreakdown"]>;
 }) {
   const hasSport = breakdown.sportPal > 0;
+  // The sport part is printed as total minus daily after rounding, so the
+  // three numbers always add up (1,34 + 0,18 would print = 1,51) and the
+  // daily part does not change when a sport is added.
+  const shownSport = roundPal(breakdown.totalPal) - roundPal(breakdown.dailyPal);
   return (
     <p className="rounded-md bg-signal/10 px-2 py-1.5 text-xs text-foreground">
       Günlük yaşam {formatPal(breakdown.dailyPal)}
       {hasSport && (
         <>
-          {" "}+ spor {formatPal(breakdown.sportPal)} ={" "}
+          {" "}+ spor {formatPal(shownSport)} ={" "}
           <span className="font-semibold">{formatPal(breakdown.totalPal)}</span>
           {" · "}Spor: günde yaklaşık {roundTo10(breakdown.sportKcal)} kcal
         </>
       )}
     </p>
+  );
+}
+
+function formatLiters(ml: number): string {
+  return (ml / 1000).toFixed(1).replace(".", ",");
+}
+
+// DEC-047: on top of the daily Su range, fluid during a session. Only with
+// "Sporlarımı gir" sports, using the longest session as the example.
+function SportFluidNote({
+  minutes,
+  showSources,
+  highlighted,
+  onJumpToSource,
+  registerRef,
+}: {
+  minutes: number;
+  showSources: boolean;
+  highlighted: boolean;
+  onJumpToSource: (feature: string) => void;
+  registerRef: (el: HTMLElement | null) => void;
+}) {
+  const fluid = sessionFluidMl(minutes);
+  return (
+    <div
+      ref={registerRef}
+      className={cn(
+        "rounded-md border border-border px-2 py-1.5 text-xs text-muted-foreground transition-colors duration-700",
+        highlighted && "jump-star bg-signal/10 ring-2 ring-signal/50",
+      )}>
+      <p className="flex flex-wrap items-center gap-1.5">
+        <span>
+          <span className="font-medium text-foreground">Spor günlerinde ek sıvı:</span>{" "}
+          antrenman sırasında saatte 0,4-0,8 L; {minutes} dk seansında yaklaşık{" "}
+          {formatLiters(fluid.min)}-{formatLiters(fluid.max)} L.
+        </span>
+        {showSources && (
+          <SourceBadgeLink
+            label="ACSM 2007"
+            feature={FLUID_SOURCE_FEATURE}
+            onJump={onJumpToSource}
+          />
+        )}
+      </p>
+      <p className="mt-1">
+        Terleme kişiye, havaya ve tempoya göre çok değişir: en doğrusu antrenman
+        öncesi ve sonrası tartılmak. Kaybettiğinden fazlasını içme.
+      </p>
+    </div>
   );
 }
 
@@ -2000,6 +2080,7 @@ function ReasonButton({
 function TargetSummary({
   targets,
   activity,
+  activityBadge,
   showSources,
   highlightedTarget,
   onJumpToSource,
@@ -2011,6 +2092,7 @@ function TargetSummary({
     ReturnType<typeof import("@/lib/mealPersonalization").calculateTargets>
   >;
   activity: string;
+  activityBadge: { label: string; feature: string };
   showSources: boolean;
   highlightedTarget: string | null;
   onJumpToSource: (feature: string) => void;
@@ -2056,8 +2138,8 @@ function TargetSummary({
               <span>{activity}</span>
               {showSources && (
                 <SourceBadgeLink
-                  label="FAO 2004"
-                  feature="Günlük aktivite seviyesi"
+                  label={activityBadge.label}
+                  feature={activityBadge.feature}
                   onJump={onJumpToSource}
                 />
               )}
@@ -2186,6 +2268,16 @@ function TargetSummary({
           );
         })}
       </div>
+      {targets.activityBreakdown &&
+        targets.activityBreakdown.longestSessionMin > 0 && (
+          <SportFluidNote
+            minutes={targets.activityBreakdown.longestSessionMin}
+            showSources={showSources}
+            highlighted={highlightedReferrer === FLUID_SOURCE_FEATURE}
+            onJumpToSource={onJumpToSource}
+            registerRef={el => registerReferrerRef(FLUID_SOURCE_FEATURE, el)}
+          />
+        )}
       {targets.warnings.map(warning => (
         <p key={warning} className="text-xs text-signal">
           {warning}

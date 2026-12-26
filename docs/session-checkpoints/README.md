@@ -57,6 +57,7 @@ below. Files are named `YYYY-MM-DD-NN-slug.md`, so they sort chronologically.
 | 36 | [Nutrition catalog, portions and planning-macro polish](2026-10-29-02-catalog-portions-polish.md) |
 | 37 | [Weight log ("Kilo takibi")](2026-12-25-01-weight-log.md) |
 | 38 | [Sport and daily life as an energy input ("Sporlarımı gir")](2026-12-26-01-sport-activity-energy.md) |
+| 39 | ["Sporlarımı gir" QATEST, PAL rounding and sport fluid line (DEC-047)](2026-12-26-02-sport-qatest-and-fluid.md) |
 
 The UI polish pass of 2026-09-16 (buttons, spacing, macro rings, nav feel) has no checkpoint of its own; its
 full record is [`../ui-ux-audit-2026-09-16-polish.md`](../ui-ux-audit-2026-09-16-polish.md).

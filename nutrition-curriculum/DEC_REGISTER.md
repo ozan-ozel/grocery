@@ -33,9 +33,9 @@ column so the two can always be reconciled; `PARTIAL` is the one exception — s
 | `READY` | B | Ratified — implement it exactly as specified | **Yes** | **0** |
 | `PROVISIONAL` | C | Implement a deliberately *temporary* MVP choice | **Yes, with care** | **4** |
 | `DEFERRED` | D | Deliberately out of scope for v1 | No | **7** |
-| `BLOCKED` | E | Waiting on a named missing subsystem, or on a human safety decision | No | **74** |
+| `BLOCKED` | E | Waiting on a named missing subsystem, or on a human safety decision | No | **73** |
 | `COVERED` | F, G, H | The app already does something adequate here | Not now | **15** |
-| `PARTIAL` | mixed (e.g. A/E) | A meaningful part of the decision is implemented and verified; the rest is blocked or incomplete | Not now — remainder needs the same gate as its blocking half | **1** |
+| `PARTIAL` | mixed (e.g. A/E) | A meaningful part of the decision is implemented and verified; the rest is blocked or incomplete | Not now — remainder needs the same gate as its blocking half | **2** |
 
 Four things a newcomer needs to know before using this table:
 
@@ -51,7 +51,8 @@ Four things a newcomer needs to know before using this table:
    `COVERED` row is a candidate for later sanding, not a closed item.
 4. **`PARTIAL` is not `SHIPPED`, and it spans two ledger categories on purpose.** Use it only when a
    decision genuinely splits into an implemented, verified sub-scope and a separately blocked or
-   incomplete sub-scope — not as a hedge for ordinary uncertainty. `DEC-061` is the only current case:
+   incomplete sub-scope — not as a hedge for ordinary uncertainty. `DEC-061` is the first case (`DEC-047`, the
+   during-exercise fluid line without sweat-rate scaling, is the second):
    food-level restriction filtering is implemented and safety-tested (`A`); allergen-class enforcement
    exists in code but only 35/103 catalog rows carry curated mappings (`E`, a data-coverage gap). Marking the
    whole row `SHIPPED` overstated the safety-relevant half; marking it `BLOCKED` would understate the
@@ -115,7 +116,7 @@ parameters. Unblocking one means building its subsystem first, not reasoning har
 | `DEC-044` | G · Micronutrients | Determine whether supplementation should be considered for a flagged micronutrient risk, versus dietar… | `BLOCKED` | E | `data/nutrition.json` carries macros + fiber only, no micronutrient columns |
 | `DEC-045` | G · Micronutrients | Determine whether/how micronutrient screening or guidance differs for an identified special population… | `BLOCKED` | E | `data/nutrition.json` carries macros + fiber only, no micronutrient columns |
 | `DEC-046` | H · Hydration | Determine baseline fluid needs absent exercise or environmental data | `PROVISIONAL` | C | IMPLEMENTED; source corrected 2026-10-28: 30–35 mL/kg is Krause 16e p. 218's clinical estimate, not the DRI AI (a fixed 3.7/2.7 L) — see docs/mvp-scope/hydration-mvp.md |
-| `DEC-047` | H · Hydration | Determine how exercise duration/intensity modifies fluid needs | `BLOCKED` | E | Needs exercise-duration data (Domain P) that doesn't exist |
+| `DEC-047` | H · Hydration | Determine how exercise duration/intensity modifies fluid needs | `PARTIAL` | A/E | Was `BLOCKED` on exercise-duration data; "Sporlarımı gir" now supplies minutes per session. 2026-12-26: a during-session note (0.4-0.8 L/h, ACSM 2007 + SN4 ch. 9, scaled by the longest session) under the target cards; daily range unchanged; no sweat-rate or intensity scaling — see docs/mvp-scope/hydration-mvp.md |
 | `DEC-048` | H · Hydration | Determine how environmental conditions (heat, altitude) further modify fluid/ electrolyte needs | `BLOCKED` | E | Gate 6 ratified real content here (no population heat multiplier; +1–1.5 L/day altitude additive) — not a no-op. But per `APP_DECISION_INVENTORY.md` it depends on `DEC-047` and `DEC-096` output, both `BLOCKED`, and `DEC-046`'s own note confirms it is "not incorporated." Was `SHIPPED`; corrected as transitively blocked, not done |
 | `DEC-049` | H · Hydration | Determine how estimated sweat/electrolyte loss is incorporated into replacement guidance | `BLOCKED` | E | Needs sweat-rate/electrolyte data that doesn't exist |
 | `DEC-050` | H · Hydration | Determine when fluid/electrolyte signals cross from a routine-adjustment case into a safety-escalation… | `BLOCKED` | E | Hyponatremia safety escalation needs a real, sourced threshold and an escalation UX — safety-relevant, not a guessabl… |

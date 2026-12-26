@@ -33,7 +33,7 @@
 
 	Will be done in v2, backlog
 
-## Hydration - SCOPED, see docs/mvp-scope/hydration-mvp.md (baseline-fluid source corrected to Krause 2026-10-28)
+## Hydration - SCOPED, see docs/mvp-scope/hydration-mvp.md (baseline-fluid source corrected to Krause 2026-10-28; during-exercise fluid line from "Sporlarımı gir", DEC-047, 2026-12-26)
 
 	Small and useful tips on when to drink (how long before or after meal, during which periods of day, etc.) - MISSING
 

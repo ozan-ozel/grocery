@@ -14,10 +14,10 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-26):** before this commit, `master` = `origin/master` = `67ae18c` (the
-  "Sporlarımı gir" merge); this commit only marks it shipped. Production runs `67ae18c` (stamp `67ae18c-dirty`,
-  `/api/keep-alive`; the live Kişisel Plan chunk carries the new copy). Uncommitted: the usual `.serena/project.yml`. Production runs the code of `b5219a7`, stamped
-  `7ec55c8-dirty` by `/api/keep-alive` (deployed before the commits).
+- **Repo (verified with git, 2026-12-26):** `master` = `origin/master` = `d3e7f7c`; work on branch
+  `feature/sport-fluid-and-fixes` (uncommitted: DEC-047 sport fluid line, PAL rounding, detailed-mode summary
+  label). Production runs `67ae18c` (stamp `67ae18c-dirty`, `/api/keep-alive`) — the branch is not deployed.
+  Uncommitted besides: the usual `.serena/project.yml`.
 - **Shipped and deployed 2026-12-26:** Meal Plan's evening suggestions are a closed-by-default "Akşam için
   fikirler" section (open state per device, `grocery.eveningIdeasOpen.v1`); bottom-nav switches animate with a
   View Transition (`src/lib/pageTransition.ts`), the nav pill slides, and each section keeps its scroll position.
@@ -86,12 +86,14 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
    checkpoint [09-21-01](session-checkpoints/2026-09-21-01-meal-plan-cards-clear-undo.md).
 10. **Stale pointers in historical records, left alone on purpose** (old `SESSION_FOLLOWUP.md` name, retired
     architecture headings); they are snapshots.
-11. **Sport/activity as an energy input — shipped and deployed 2026-12-26 (merge `67ae18c`), live QATEST not run.**
+11. **Sport/activity as an energy input — shipped and deployed 2026-12-26 (merge `67ae18c`); live QATEST passed 2026-12-26.**
     Kişisel Plan's "Sporlarımı gir" path (Krause 16e values,
     [`sport-training-mvp.md`](mvp-scope/sport-training-mvp.md), [plan](superpowers/plans/2026-12-26-sport-activity-energy.md)).
     `supabase/34-personal-plan-activity-detail.sql` **applied to Supabase 2026-12-26** (column verified). Shipped before a live check (owner's
-    call, app not public yet). Still open: a live QATEST of save/reload, plan
-    switching, back-to-dropdown, the >2.5 warning and zero sport rows.
+    call, app not public yet). QATEST (local, mobile viewport) passed: save/reload, plan 2 on the dropdown
+    beside a detailed plan 1, back-to-dropdown, the >2.5 warning, the 1-14/10-300 block, zero sport rows. It
+    found "1,335" printing as "1,33" — fixed on `feature/sport-fluid-and-fixes` with the DEC-047 fluid line
+    (open: commit, merge, deploy).
 
 ## Next Step
 

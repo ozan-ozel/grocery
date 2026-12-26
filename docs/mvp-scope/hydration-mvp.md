@@ -1,12 +1,12 @@
 # Hydration — MVP Scope
 
-Domain H is `DEC-046` through `DEC-050`. One is implemented, four are blocked on data the app does not
-collect.
+Domain H is `DEC-046` through `DEC-050`. Two are implemented (`DEC-047` partly), three are blocked on
+data the app does not collect.
 
 | DEC | What | Readiness | Reality |
 |---|---|---|---|
 | `DEC-046` | Baseline fluid need | `PROVISIONAL` | Implemented |
-| `DEC-047` | Exercise adjustment | `BLOCKED` | Needs exercise-duration data |
+| `DEC-047` | Exercise adjustment | `PARTIAL` | Implemented 2026-12-26 as a during-session line (see below) |
 | `DEC-048` | Heat and altitude | `BLOCKED` | Ratified at Gate 6, mostly as a prohibition |
 | `DEC-049` | Sweat and electrolyte loss | `BLOCKED` | Needs sweat-rate data |
 | `DEC-050` | Safety escalation | `BLOCKED` | Needs a real, sourced threshold |
@@ -49,8 +49,14 @@ the corpus.
 
 ## Why the rest stays blocked
 
-- `DEC-047` already has its answer drafted, the ACSM 400-800 mL/hour replacement band. It only needs
-  exercise-duration data, which the training-capture work would supply.
+- `DEC-047` — **PARTIAL, implemented 2026-12-26** (branch `feature/sport-fluid-and-fixes`). The
+  exercise-duration data now exists: "Sporlarımı gir" (see [`sport-training-mvp.md`](sport-training-mvp.md))
+  stores minutes per session. When a plan has sports, a note under the target cards says "Spor günlerinde ek
+  sıvı: antrenman sırasında saatte 0,4-0,8 L" with the longest session scaled (rounded to 50 mL), plus the
+  advice to weigh before/after a session and not to drink more than is lost. Sources: ACSM 2007 (Sawka et
+  al., PubMed 17277604) and SN4 ch. 9 p. 330, its own "Spor sırasında sıvı" source group. The daily Su range
+  (DEC-046) is unchanged: the extra is shown per session, not folded into the daily figure. Not done: sweat
+  rate input (DEC-049), heat (DEC-048), sodium for >1 h sessions.
 - `DEC-048` was ratified at Gate 6 and the ratification is mainly a **prohibition**: no population heat
   multiplier, because sweat rate varies from about 0.5 to over 3 L/h between individuals, so a single
   multiplier would be a misspecification rather than a rough approximation. Altitude gets an additive
@@ -68,6 +74,6 @@ In:
 
 Out:
 
-- Exercise, heat, altitude, sweat rate and electrolytes. All blocked on absent data.
+- Heat, altitude, sweat rate and electrolytes. All blocked on absent data (exercise: see DEC-047 above).
 - Timing guidance, unless sourced.
 - Fluid logging or tracking against a target.
