@@ -85,6 +85,10 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
    checkpoint [09-21-01](session-checkpoints/2026-09-21-01-meal-plan-cards-clear-undo.md).
 10. **Stale pointers in historical records, left alone on purpose** (old `SESSION_FOLLOWUP.md` name, retired
     architecture headings); they are snapshots.
+11. **Sport/activity as an energy input — owner wants it, on hold (2026-12-26).** Not a separate workout tracker:
+    weekly activities (type, days, minutes) on Kişisel Plan refine the PAL term, and macros follow from energy
+    ([`sport-training-mvp.md`](mvp-scope/sport-training-mvp.md), DEC-092–095). Starting it first means reopening
+    the 2026-09-15 decision that deferred it to V3, then sourcing each activity's energy-cost band.
 
 ## Next Step
 
