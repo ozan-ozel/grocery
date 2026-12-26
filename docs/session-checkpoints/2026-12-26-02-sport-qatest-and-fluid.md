@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-26
 **Branch:** `feature/sport-fluid-and-fixes`
-**Status:** done locally, uncommitted (not deployed)
+**Status:** done — merged (`3a499c0`) and deployed 2026-12-26
 
 ## Current Objective
 
@@ -38,4 +38,4 @@
 
 ## Next Steps
 
-1. Commit (BCMP/CMP), then `npm run deploy:prod` when the owner asks.
+- None for this work.

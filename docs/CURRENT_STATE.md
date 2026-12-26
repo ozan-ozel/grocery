@@ -14,10 +14,10 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-26):** `master` = `origin/master` = `d3e7f7c`; work on branch
-  `feature/sport-fluid-and-fixes` (uncommitted: DEC-047 sport fluid line, PAL rounding, detailed-mode summary
-  label). Production runs `67ae18c` (stamp `67ae18c-dirty`, `/api/keep-alive`) — the branch is not deployed.
-  Uncommitted besides: the usual `.serena/project.yml`.
+- **Repo (verified with git, 2026-12-26):** before this commit, `master` = `origin/master` = `3a499c0` (merge of
+  `feature/sport-fluid-and-fixes`: DEC-047 sport fluid line, PAL rounding, detailed-mode summary label).
+  Production runs `3a499c0` (stamp `3a499c0-dirty`, `/api/keep-alive`; the live Kişisel Plan chunk carries the
+  new copy). Uncommitted: the usual `.serena/project.yml`.
 - **Shipped and deployed 2026-12-26:** Meal Plan's evening suggestions are a closed-by-default "Akşam için
   fikirler" section (open state per device, `grocery.eveningIdeasOpen.v1`); bottom-nav switches animate with a
   View Transition (`src/lib/pageTransition.ts`), the nav pill slides, and each section keeps its scroll position.
@@ -92,8 +92,8 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
     `supabase/34-personal-plan-activity-detail.sql` **applied to Supabase 2026-12-26** (column verified). Shipped before a live check (owner's
     call, app not public yet). QATEST (local, mobile viewport) passed: save/reload, plan 2 on the dropdown
     beside a detailed plan 1, back-to-dropdown, the >2.5 warning, the 1-14/10-300 block, zero sport rows. It
-    found "1,335" printing as "1,33" — fixed on `feature/sport-fluid-and-fixes` with the DEC-047 fluid line
-    (open: commit, merge, deploy).
+    found "1,335" printing as "1,33" — fixed with the DEC-047 fluid line, merged (`3a499c0`) and deployed
+    2026-12-26. Nothing open here.
 
 ## Next Step
 
