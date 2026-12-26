@@ -1,6 +1,6 @@
 # Current State
 
-_Last updated: 2026-12-25._
+_Last updated: 2026-12-26._
 
 This file describes the current project state and how to continue from it. It is not a historical session log,
 architecture document, roadmap, or task archive. The historical record of past sessions is a separate thing:
@@ -8,15 +8,19 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-The weight log ("Kilo takibi") and its follow-up polish are deployed; one phone check of its last fixes remains.
+The weight log ("Kilo takibi") with its polish, the folded evening ideas and smoother bottom-nav switches are
+deployed; phone checks of the latest UI changes remain.
 The owner's signed-in phone check of earlier features (open item 1) is still pending.
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-25):** branch `docs/current-state-weight-card`, HEAD = `master` =
-  `origin/master` = `918a392`; uncommitted: this status update and the usual `.serena/project.yml` change.
-  Production runs the code of `918a392`, stamped `8b5616a-dirty` by `/api/keep-alive` (deployed before the
-  commit).
+- **Repo (verified with git, 2026-12-26):** branch `master`, HEAD = `origin/master` = `b5219a7`; uncommitted:
+  this status update and the usual `.serena/project.yml` change. Production runs the code of `b5219a7`, stamped
+  `7ec55c8-dirty` by `/api/keep-alive` (deployed before the commits).
+- **Shipped and deployed 2026-12-26:** Meal Plan's evening suggestions are a closed-by-default "Akşam için
+  fikirler" section (open state per device, `grocery.eveningIdeasOpen.v1`); bottom-nav switches animate with a
+  View Transition (`src/lib/pageTransition.ts`), the nav pill slides, and each section keeps its scroll position.
+  Build-checked; not checked live.
 - **Shipped and deployed 2026-12-25 — polish after the weight log:** a foldable Profil card on Kişisel Plan, four
   earlier entries beside the weight chart, a confirm before an entry overwrites another on the same day, unclipped
   focus rings in the weight sheets, and loading skeletons matched to their pages (a Kilo takibi skeleton; Besin
@@ -84,7 +88,8 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Next Step
 
-On a phone, check a plan-2 Kaydet that changes goal and weight together, then reload: both must stay (the
+On a phone, switch bottom-nav tabs: the page slides in from the new tab's side, the pill lands exactly on each
+tab, and scroll positions come back. Also check a plan-2 Kaydet that changes goal and weight together, then reload: both must stay (the
 conditional plan-2 sync was not exercised live). Open item 1 can be tested on a phone any time.
 
 ## Constraints and decisions that affect continuation
