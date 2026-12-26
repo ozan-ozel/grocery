@@ -456,6 +456,47 @@
 
 }
 
+/* Bottom-nav page transition (src/lib/pageTransition.ts). Only <main>
+   ("page") moves: the old page fades out with a small shift away, the new one
+   comes in from the side its tab lies on (data-nav-dir on <html>). The bottom
+   bar has its own name and no animation, so it stays still while its pill
+   slides; the header and the rest of the root just cross-fade, briefly. */
+:root {
+  --nav-shift: 1.25rem;
+}
+:root[data-nav-dir="back"] {
+  --nav-shift: -1.25rem;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+}
+::view-transition-old(bottom-nav),
+::view-transition-new(bottom-nav) {
+  animation: none;
+}
+::view-transition-group(page) {
+  animation-duration: 220ms;
+}
+::view-transition-old(page) {
+  animation: page-out 140ms ease-in both;
+}
+::view-transition-new(page) {
+  animation: page-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--nav-shift) * -1));
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--nav-shift));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

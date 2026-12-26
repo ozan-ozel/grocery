@@ -690,7 +690,14 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
   `[data-active="true"]` rule in [src/index.css](../src/index.css): a 1px inset ring all round plus a
   soft drop shadow, both tinted with `--color-signal` via `color-mix` (red on Nane, blue on Arduvaz,
   where the ring alone is used), so it stays theme-aware. The same rule marks the AppHeader title
-  pencil chip and the active bottom-nav tab.
+  pencil chip and the active bottom-nav tab — there a single pill element slides between the tabs
+  instead of each tab switching its own background.
+- **Bottom-nav section changes** — `selectSection` (App.tsx) runs the switch through
+  `runPageTransition` ([src/lib/pageTransition.ts](../src/lib/pageTransition.ts)): a View Transition in
+  which only `<main>` (`view-transition-name: page`) fades and shifts toward the new tab's side, while the
+  bar (`bottom-nav`) stays still; the CSS is in [src/index.css](../src/index.css). Without the API or with
+  reduced motion the switch is instant. Each section keeps its own scroll position for the session (a
+  ref in App), restored in a layout effect; a first visit starts at the top.
   Implemented once in [src/components/ui/smooth-pill.tsx](../src/components/ui/smooth-pill.tsx):
   `<SmoothPillTabs value={...} onChange={...} items={[{ value, label }]} />` for the common case
   (a plain button group not already wired to a Radix `Tabs` root — see its usage in

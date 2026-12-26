@@ -1,4 +1,5 @@
-import { lazy, Suspense, useMemo, useRef } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { runPageTransition } from "@/lib/pageTransition";
 import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
@@ -487,6 +488,10 @@ const SWIPE_IGNORE_SELECTOR =
 // Swipe left/right anywhere in the Alışveriş section's content to move
 // between its sub-tabs — only wired up there (not Besin/Yemek/Kişisel),
 // since those don't have a matching row of sibling tabs to move between.
+// Bottom-nav order, left to right: a page transition slides toward the side
+// the new section's tab lies on.
+const SECTION_ORDER: Section[] = ["alisveris", "besin", "yemek", "kisisel", "ayarlar"];
+
 function useSwipeTabs(section: string, tab: Tab, setTab: (t: Tab) => void) {
   const start = useRef<{ x: number; y: number } | null>(null);
 
@@ -549,6 +554,14 @@ function AppShell({
   } = useUiPrefs();
 
   const swipeTabs = useSwipeTabs(section, tab, setTab);
+  // Each section keeps its own scroll position: leaving one records where it
+  // was, and arriving restores it (the top on a first visit). A layout effect,
+  // so the restore lands before paint — and, inside a page transition's
+  // flushSync, before the browser's "after" snapshot.
+  const scrollBySection = useRef<Partial<Record<Section, number>>>({});
+  useLayoutEffect(() => {
+    window.scrollTo(0, scrollBySection.current[section] ?? 0);
+  }, [section]);
   // Publishes the visible-viewport/keyboard geometry as CSS variables — read by
   // the bottom sheets and by <main>'s keyboard padding below.
   useVisualViewportVars();
@@ -624,7 +637,14 @@ function AppShell({
   function selectSection(next: Section) {
     const go = () => {
       if (onboarding.status === "unseen" && !offline) onboarding.skip();
-      setSection(next);
+      if (next === section) {
+        setSection(next);
+        return;
+      }
+      scrollBySection.current[section] = window.scrollY;
+      const direction =
+        SECTION_ORDER.indexOf(next) > SECTION_ORDER.indexOf(section) ? "forward" : "back";
+      runPageTransition(direction, () => setSection(next));
     };
     // Re-tapping the current tab is not leaving it.
     if (next === section) go();
@@ -703,7 +723,7 @@ function AppShell({
           that much extra scroll room, so a search's last results can be
           scrolled above the keyboard instead of ending underneath it. */}
       <main
-        className="pt-3 pb-[var(--kb-inset,0px)]"
+        className="pt-3 pb-[var(--kb-inset,0px)] [view-transition-name:page]"
         onTouchStart={swipeTabs.onTouchStart as never}
         onTouchEnd={swipeTabs.onTouchEnd as never}>
         {(offline || syncStatus === "offline") && (
