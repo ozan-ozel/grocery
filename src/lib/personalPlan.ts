@@ -1,4 +1,5 @@
 import type { PersonalPlans, PlanBody } from "./mealPersonalization";
+import { isValidActivityDetail, type ActivityDetail } from "./activityEnergy";
 import {
   migrateLegacyExclusions,
   type FoodExclusion,
@@ -26,7 +27,43 @@ type PersonalPlanRow = {
   active_plan?: number | null;
   // Absent on a row read before supabase/31-personal-plan-out-of-scope.sql ran.
   out_of_scope?: boolean | null;
+  // Absent on a row read before supabase/34-personal-plan-activity-detail.sql ran.
+  activity_detail?: ActivityDetailWire | null;
 };
+
+// "Sporlarımı gir" on the wire (snake_case); null = option 1. See
+// src/lib/activityEnergy.ts.
+type ActivityDetailWire = {
+  daily: string;
+  sports: { sport: string; tempo: string; sessions_per_week: number; minutes: number }[];
+};
+
+function detailFromWire(w: ActivityDetailWire | null | undefined): ActivityDetail | null {
+  if (!w || !Array.isArray(w.sports)) return null;
+  const detail = {
+    daily: w.daily,
+    sports: w.sports.map(e => ({
+      sport: e?.sport,
+      tempo: e?.tempo,
+      sessionsPerWeek: e?.sessions_per_week,
+      minutes: e?.minutes,
+    })),
+  };
+  return isValidActivityDetail(detail) ? detail : null;
+}
+
+function detailToWire(d: ActivityDetail | null | undefined): ActivityDetailWire | null {
+  if (!d) return null;
+  return {
+    daily: d.daily,
+    sports: d.sports.map(e => ({
+      sport: e.sport,
+      tempo: e.tempo,
+      sessions_per_week: e.sessionsPerWeek,
+      minutes: e.minutes,
+    })),
+  };
+}
 
 // The server copy: the plans, and the DEC-012 scope answer (null = never
 // answered on the account).
@@ -41,6 +78,7 @@ type SecondPlanWire = {
   activity: string;
   goal: string;
   waist_cm: number | null;
+  activity_detail?: ActivityDetailWire | null;
 };
 
 function bodyFromWire(w: SecondPlanWire): PlanBody {
@@ -51,6 +89,7 @@ function bodyFromWire(w: SecondPlanWire): PlanBody {
     heightCm: w.height_cm,
     weightKg: w.weight_kg,
     activity: w.activity as PlanBody["activity"],
+    activityDetail: detailFromWire(w.activity_detail),
     goal: w.goal as PlanBody["goal"],
     waistCm: w.waist_cm ?? undefined,
   };
@@ -66,6 +105,7 @@ function bodyToWire(b: PlanBody): SecondPlanWire {
     activity: b.activity,
     goal: b.goal,
     waist_cm: b.waistCm ?? null,
+    activity_detail: detailToWire(b.activityDetail),
   };
 }
 
@@ -78,6 +118,7 @@ function fromRow(row: PersonalPlanRow): PersonalPlans {
     heightCm: row.height_cm,
     weightKg: row.weight_kg,
     activity: row.activity as PlanBody["activity"],
+    activityDetail: detailFromWire(row.activity_detail),
     goal: row.goal as PlanBody["goal"],
     waistCm: row.waist_cm ?? undefined,
   };
@@ -169,6 +210,7 @@ export async function savePersonalPlan(
         activity: p.activity,
         goal: p.goal,
         waist_cm: p.waistCm ?? null,
+        activity_detail: detailToWire(p.activityDetail),
         food_exclusions: plans.foodExclusions,
         allergen_class_exclusions: plans.allergenExclusions,
         ...(includeStructure

@@ -3,6 +3,16 @@
 Domain P is `DEC-092` through `DEC-095`. All four are `BLOCKED`, and all four give the same reason: no
 structured training-data capture surface exists.
 
+**Status (2026-12-26):** reopened by the owner — the 2026-09-15 decision deferring this domain to V3 is lifted.
+The owner's framing matches this file: activity enters as calories (the PAL term), not as a separate
+sport section. **Energy half built (merged to `master` 2026-12-26, not deployed, live QATEST not run;
+`supabase/34-personal-plan-activity-detail.sql` applied to Supabase 2026-12-26):** Kişisel Plan's "Sporlarımı gir" path — daily life without
+sport (three options) plus walking/cycling/swimming/running with tempo, days/week and minutes — builds the PAL as
+Krause 16e does (1.1 + daily + sport increments, Tables 2.3/2.4 and Appendix 10; registry in
+`src/lib/activityEnergy.ts`). The five-level dropdown stays as the simple path. Not built: sport-driven protein,
+carb timing and fluid (DEC-031–035, DEC-046–049, DEC-057) and DEC-093's classification. Design:
+[`../superpowers/specs/2026-12-26-sport-activity-energy-design.md`](../superpowers/specs/2026-12-26-sport-activity-energy-design.md).
+
 So this section has the same shape as body composition. **Build the capture surface and the whole
 domain unblocks.** Do not build the interpretation on top of it yet.
 

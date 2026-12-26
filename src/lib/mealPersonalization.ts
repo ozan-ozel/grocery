@@ -1,4 +1,10 @@
 import type { FoodExclusion, AllergenClassExclusion } from "./foodExclusions";
+import {
+  computeDetailedPal,
+  isValidActivityDetail,
+  PAL_WARN_ABOVE,
+  type ActivityDetail,
+} from "./activityEnergy";
 
 export type EquationSex = "female" | "male";
 export type ActivityLevel =
@@ -16,6 +22,10 @@ export type PersonalProfile = {
   heightCm: number;
   weightKg: number;
   activity: ActivityLevel;
+  // "Sporlarımı gir" (src/lib/activityEnergy.ts). Absent or null = option 1,
+  // the five-level dropdown. When set, energy comes from the detail and the
+  // macro rules use nearestActivityLevel(totalPal) instead of `activity`.
+  activityDetail?: ActivityDetail | null;
   goal: PersonalGoal;
   waistCm?: number;
   // Reason-tagged exclusion list (Phase 9 §20 Milestone 1), replacing the
@@ -57,6 +67,14 @@ export type PersonalTargets = {
   // hydration-mvp.md's own outstanding-work note), same shape as the other
   // macro ranges below.
   waterMl: { min: number; max: number };
+  // Detailed mode only (null in option 1): the PAL split shown as its own line,
+  // and the sport share in kcal (BMR × sportPal).
+  activityBreakdown: {
+    dailyPal: number;
+    sportPal: number;
+    totalPal: number;
+    sportKcal: number;
+  } | null;
   warnings: string[];
   assumptions: string[];
 };
@@ -156,22 +174,43 @@ export function validateProfile(profile: PersonalProfile): string[] {
       profile.waistCm > 250)
   )
     errors.push("Bel çevresi 40 ile 250 cm arasında olmalı.");
+  if (profile.activityDetail && !isValidActivityDetail(profile.activityDetail))
+    errors.push(
+      "Her sporda haftada 1-14 gün ve seans başına 10-300 dakika olmalı (en fazla 8 spor).",
+    );
   return errors;
+}
+
+// The option-1 level whose PAL point is nearest to `pal`; ties go to the lower
+// level. Lets detailed mode reuse the macro rules unchanged.
+export function nearestActivityLevel(pal: number): ActivityLevel {
+  let best = ACTIVITY_OPTIONS[0];
+  for (const option of ACTIVITY_OPTIONS) {
+    if (Math.abs(option.pal - pal) < Math.abs(best.pal - pal) - 1e-9)
+      best = option;
+  }
+  return best.value;
 }
 
 export function calculateTargets(
   profile: PersonalProfile,
 ): PersonalTargets | null {
   if (validateProfile(profile).length > 0) return null;
+  const detailed = profile.activityDetail
+    ? computeDetailedPal(profile.activityDetail)
+    : null;
+  const level = detailed
+    ? nearestActivityLevel(detailed.totalPal)
+    : profile.activity;
   const activity =
-    ACTIVITY_OPTIONS.find(option => option.value === profile.activity) ??
+    ACTIVITY_OPTIONS.find(option => option.value === level) ??
     ACTIVITY_OPTIONS[0];
   const bmr =
     9.99 * profile.weightKg +
     6.25 * profile.heightCm -
     4.92 * profile.ageYears +
     (profile.equationSex === "male" ? 5 : -161);
-  const maintenance = bmr * activity.pal;
+  const maintenance = bmr * (detailed ? detailed.totalPal : activity.pal);
   const target =
     profile.goal === "loss"
       ? maintenance - 400
@@ -184,16 +223,14 @@ export function calculateTargets(
     (profile.goal === "loss"
       ? 2.0
       : profile.goal === "gain" ||
-          profile.activity === "high" ||
-          profile.activity === "very_high"
+          level === "high" ||
+          level === "very_high"
         ? 1.6
         : 1.2);
   const fatMin = (safeTarget * 0.2) / 9;
   const fatMax = (safeTarget * 0.35) / 9;
   const trainingCarbRange =
-    profile.activity === "sedentary" || profile.activity === "light"
-      ? null
-      : CARB_G_PER_KG[profile.activity];
+    level === "sedentary" || level === "light" ? null : CARB_G_PER_KG[level];
   const carbsMin = trainingCarbRange
     ? Math.max(profile.weightKg * trainingCarbRange.min, CARB_DRI_FLOOR_G)
     : Math.max(
@@ -213,6 +250,10 @@ export function calculateTargets(
   if (target < MIN_CALORIES)
     warnings.push(
       "Tahmini hedef düşük; daha büyük bir enerji açığı sağlık uzmanı gözetimi gerektirir.",
+    );
+  if (detailed && detailed.totalPal > PAL_WARN_ABOVE)
+    warnings.push(
+      "Toplam aktivite katsayısı kitaptaki en yüksek bandın (2,5) üstünde; değerleri kontrol et.",
     );
   if (profile.waistCm !== undefined)
     warnings.push("Bel çevresi yalnızca sağlık bağlamı sağlar; tanı koymaz.");
@@ -238,10 +279,15 @@ export function calculateTargets(
       Math.max(30, (safeTarget / 1000) * 14),
     ),
     waterMl,
+    activityBreakdown: detailed
+      ? { ...detailed, sportKcal: round(bmr * detailed.sportPal) }
+      : null,
     warnings,
     assumptions: [
       "Mifflin-St Jeor ile tahmin edildi; gerçek enerji ihtiyacı kişiden kişiye değişir.",
-      "Aktivite katsayısı günlük hareket ve egzersizin yaklaşık ortalamasıdır.",
+      detailed
+        ? "Spor ve günlük yaşam artışları Krause 16. baskıdaki tablolardan; Mifflin-St Jeor ile birlikte kullanımı bir yaklaşımdır."
+        : "Aktivite katsayısı günlük hareket ve egzersizin yaklaşık ortalamasıdır.",
       "Hedef, sürdürülebilirlik için koruma tahmininden kademeli olarak ayarlanmıştır.",
     ],
   };

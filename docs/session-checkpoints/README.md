@@ -56,6 +56,7 @@ below. Files are named `YYYY-MM-DD-NN-slug.md`, so they sort chronologically.
 | 35 | [Ready-meal QA and account-switch profile isolation](2026-10-29-01-qatest-account-isolation.md) |
 | 36 | [Nutrition catalog, portions and planning-macro polish](2026-10-29-02-catalog-portions-polish.md) |
 | 37 | [Weight log ("Kilo takibi")](2026-12-25-01-weight-log.md) |
+| 38 | [Sport and daily life as an energy input ("Sporlarımı gir")](2026-12-26-01-sport-activity-energy.md) |
 
 The UI polish pass of 2026-09-16 (buttons, spacing, macro rings, nav feel) has no checkpoint of its own; its
 full record is [`../ui-ux-audit-2026-09-16-polish.md`](../ui-ux-audit-2026-09-16-polish.md).
