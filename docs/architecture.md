@@ -199,7 +199,7 @@ several independent layers with different scopes:
 | Boot cache (session hint, active tenant, sync base) | `grocery.session.v1`, `grocery.activeTenant.v1`, `grocery.syncBase.v1:<tenantId>` (`src/lib/bootCache.ts`, alongside the `grocery.state.v1:` mirror) | device | no |
 | Nutrition catalog cache | `grocery.nutrition.v2` (`src/lib/nutrition.ts`): `{ row, ts }` per name, entries expire after 5 min; replaced wholesale by `rememberNutrition` after an upload | device | no (cache of `/api/nutrition`) |
 | Nutrition browse cache | `grocery.nutrition.browse.v2` (`src/lib/nutrition.ts`, `browseNutritionCached`): first page only, one entry per query, expires after `BROWSE_CACHE_TTL_MS` (5 min); dropped whenever nutrition rows are saved | device | no (cache of `GET /api/nutrition`) |
-| Meal-plan / nutrition UI prefs | `grocery.showNutritionValues.v1`, `grocery.shoppingTab.v1`, `grocery.mealPortion.v1` (`src/lib/preferences.ts`) | device | no |
+| Meal-plan / nutrition UI prefs | `grocery.showNutritionValues.v1`, `grocery.shoppingTab.v1`, `grocery.mealPortion.v1`, `grocery.eveningIdeasOpen.v1` (`src/lib/preferences.ts`) | device | no |
 
 Category customization stays device-local even though it's keyed by tenant. Item category memory
 now syncs across devices for the same tenant (NUT-13): the local cache paints instantly, then a

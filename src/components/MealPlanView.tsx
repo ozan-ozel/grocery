@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
+import { loadEveningIdeasOpen, saveEveningIdeasOpen } from "@/lib/preferences";
 import { Button } from "@/components/ui/button";
 import { MealPlanSkeleton } from "@/components/MealPlanSkeleton";
 import { SuggestionCard } from "@/components/ui/suggestion-card";
@@ -155,6 +156,7 @@ export function MealPlanView({
     dayItems.every(item =>
       isOnShoppingList(catalogMap.get(item.foodId)?.name_tr ?? item.foodId),
     );
+  const [eveningIdeasOpen, setEveningIdeasOpen] = useState(loadEveningIdeasOpen);
   const [foodModalOpen, setFoodModalOpen] = useState(false);
   const [mealModalOpen, setMealModalOpen] = useState(false);
   const [activeSlot, setActiveSlot] = useState<MealSlot | null>(null);
@@ -569,10 +571,48 @@ export function MealPlanView({
           )}
 
           {(visibleEveningSuggestions.length > 0 || eatenEveningMeals.length > 0) && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-medium text-muted-foreground">
-                Akşam için öneriler
-              </h3>
+            <div className="rounded-lg border border-dashed border-border">
+              {/* Secondary to the meal cards above: a closed, one-line header by
+                  default so these computed ideas don't read as meals already
+                  in the plan. The open state is remembered on this device. */}
+              <button
+                type="button"
+                aria-expanded={eveningIdeasOpen}
+                aria-controls="evening-ideas"
+                onClick={() => {
+                  const next = !eveningIdeasOpen;
+                  setEveningIdeasOpen(next);
+                  saveEveningIdeasOpen(next);
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-accent/50 active:bg-accent/50">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-foreground">
+                    Akşam için fikirler
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {[
+                      visibleEveningSuggestions.length > 0 &&
+                        `${visibleEveningSuggestions.length} öneri`,
+                      eatenEveningMeals.length > 0 &&
+                        `${eatenEveningMeals.length} yenildi`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`size-4 shrink-0 text-muted-foreground transition-transform ${
+                    eveningIdeasOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {eveningIdeasOpen && (
+              <div id="evening-ideas" className="space-y-2 px-3 pb-3">
+              <p className="text-xs text-muted-foreground">
+                Kalan kalorine göre. Listeye ekleyebilir ya da Yedim ile Akşam
+                öğününe yazabilirsin.
+              </p>
               <ul className="space-y-2">
                 {visibleEveningSuggestions.map((meal) => (
                   <SuggestionCard
@@ -597,6 +637,8 @@ export function MealPlanView({
                   />
                 ))}
               </ul>
+              </div>
+              )}
             </div>
           )}
         </>
