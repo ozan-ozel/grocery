@@ -42,6 +42,7 @@ const SWIPE_KEY = "grocery.swipeMode.v1";
 const NUTRITION_VALUES_KEY = "grocery.showNutritionValues.v1";
 const SHOPPING_TAB_KEY = "grocery.shoppingTab.v1";
 const MEAL_PORTION_KEY = "grocery.mealPortion.v1";
+const EVENING_IDEAS_OPEN_KEY = "grocery.eveningIdeasOpen.v1";
 
 export function loadTheme(): Theme {
   try {
@@ -87,6 +88,24 @@ export function loadShowNutritionValues(): boolean {
 export function saveShowNutritionValues(enabled: boolean) {
   try {
     localStorage.setItem(NUTRITION_VALUES_KEY, enabled ? "1" : "0");
+  } catch {
+    // Ignored — preference just won't persist across sessions.
+  }
+}
+
+// Meal Plan's "Akşam için fikirler" section starts closed; once opened it stays
+// open on this device until closed again.
+export function loadEveningIdeasOpen(): boolean {
+  try {
+    return localStorage.getItem(EVENING_IDEAS_OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveEveningIdeasOpen(open: boolean) {
+  try {
+    localStorage.setItem(EVENING_IDEAS_OPEN_KEY, open ? "1" : "0");
   } catch {
     // Ignored — preference just won't persist across sessions.
   }

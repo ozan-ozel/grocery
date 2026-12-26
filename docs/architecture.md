@@ -199,7 +199,7 @@ several independent layers with different scopes:
 | Boot cache (session hint, active tenant, sync base) | `grocery.session.v1`, `grocery.activeTenant.v1`, `grocery.syncBase.v1:<tenantId>` (`src/lib/bootCache.ts`, alongside the `grocery.state.v1:` mirror) | device | no |
 | Nutrition catalog cache | `grocery.nutrition.v2` (`src/lib/nutrition.ts`): `{ row, ts }` per name, entries expire after 5 min; replaced wholesale by `rememberNutrition` after an upload | device | no (cache of `/api/nutrition`) |
 | Nutrition browse cache | `grocery.nutrition.browse.v2` (`src/lib/nutrition.ts`, `browseNutritionCached`): first page only, one entry per query, expires after `BROWSE_CACHE_TTL_MS` (5 min); dropped whenever nutrition rows are saved | device | no (cache of `GET /api/nutrition`) |
-| Meal-plan / nutrition UI prefs | `grocery.showNutritionValues.v1`, `grocery.shoppingTab.v1`, `grocery.mealPortion.v1` (`src/lib/preferences.ts`) | device | no |
+| Meal-plan / nutrition UI prefs | `grocery.showNutritionValues.v1`, `grocery.shoppingTab.v1`, `grocery.mealPortion.v1`, `grocery.eveningIdeasOpen.v1` (`src/lib/preferences.ts`) | device | no |
 
 Category customization stays device-local even though it's keyed by tenant. Item category memory
 now syncs across devices for the same tenant (NUT-13): the local cache paints instantly, then a
@@ -690,7 +690,14 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
   `[data-active="true"]` rule in [src/index.css](../src/index.css): a 1px inset ring all round plus a
   soft drop shadow, both tinted with `--color-signal` via `color-mix` (red on Nane, blue on Arduvaz,
   where the ring alone is used), so it stays theme-aware. The same rule marks the AppHeader title
-  pencil chip and the active bottom-nav tab.
+  pencil chip and the active bottom-nav tab — there a single pill element slides between the tabs
+  instead of each tab switching its own background.
+- **Bottom-nav section changes** — `selectSection` (App.tsx) runs the switch through
+  `runPageTransition` ([src/lib/pageTransition.ts](../src/lib/pageTransition.ts)): a View Transition in
+  which only `<main>` (`view-transition-name: page`) fades and shifts toward the new tab's side, while the
+  bar (`bottom-nav`) stays still; the CSS is in [src/index.css](../src/index.css). Without the API or with
+  reduced motion the switch is instant. Each section keeps its own scroll position for the session (a
+  ref in App), restored in a layout effect; a first visit starts at the top.
   Implemented once in [src/components/ui/smooth-pill.tsx](../src/components/ui/smooth-pill.tsx):
   `<SmoothPillTabs value={...} onChange={...} items={[{ value, label }]} />` for the common case
   (a plain button group not already wired to a Radix `Tabs` root — see its usage in

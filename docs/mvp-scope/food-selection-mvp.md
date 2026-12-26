@@ -32,6 +32,11 @@ tab of `TodayView.tsx`, which has since been retired to `archive/` — see `arch
 the existing `SuggestionCard`/"Listeye ekle"/"Hazırlanıyor"/"Yedim" UI and the existing gram-edit flow
 after logging — no new UI component, no backend/schema change.
 
+Since 2026-12-25 the section is "Akşam için fikirler": a dashed, closed-by-default header showing "N öneri ·
+N yenildi", with a one-line note that the ideas follow the remaining calories and "Yedim" writes to the Akşam
+slot (owner request: the open cards read as meals already in the plan). The open state is remembered per
+device (`grocery.eveningIdeasOpen.v1`).
+
 ## Evdekiler — pantry-aware evening pick (2026-12-23, shipped and owner-tested 2026-12-24)
 
 A fourth "Evdekiler" tab in the Yemekler sheet guesses what is at home from the checked items of the active
