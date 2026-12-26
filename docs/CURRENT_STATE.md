@@ -14,9 +14,9 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-26):** before this commit, `master` = `origin/master` = `020256a`; the
-  "Sporlarımı gir" work is committed on `feature/sport-activity-energy` and merged into `master` with this update;
-  uncommitted afterwards: only the usual `.serena/project.yml` change. Production runs the code of `b5219a7`, stamped
+- **Repo (verified with git, 2026-12-26):** before this commit, `master` = `origin/master` = `67ae18c` (the
+  "Sporlarımı gir" merge); this commit only marks it shipped. Production runs `67ae18c` (stamp `67ae18c-dirty`,
+  `/api/keep-alive`; the live Kişisel Plan chunk carries the new copy). Uncommitted: the usual `.serena/project.yml`. Production runs the code of `b5219a7`, stamped
   `7ec55c8-dirty` by `/api/keep-alive` (deployed before the commits).
 - **Shipped and deployed 2026-12-26:** Meal Plan's evening suggestions are a closed-by-default "Akşam için
   fikirler" section (open state per device, `grocery.eveningIdeasOpen.v1`); bottom-nav switches animate with a
@@ -86,12 +86,12 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
    checkpoint [09-21-01](session-checkpoints/2026-09-21-01-meal-plan-cards-clear-undo.md).
 10. **Stale pointers in historical records, left alone on purpose** (old `SESSION_FOLLOWUP.md` name, retired
     architecture headings); they are snapshots.
-11. **Sport/activity as an energy input — merged to `master` 2026-12-26, not deployed, live QATEST not run.**
+11. **Sport/activity as an energy input — shipped and deployed 2026-12-26 (merge `67ae18c`), live QATEST not run.**
     Kişisel Plan's "Sporlarımı gir" path (Krause 16e values,
     [`sport-training-mvp.md`](mvp-scope/sport-training-mvp.md), [plan](superpowers/plans/2026-12-26-sport-activity-energy.md)).
-    `supabase/34-personal-plan-activity-detail.sql` **applied to Supabase 2026-12-26** (column verified). Before merge and
-    deploy: a live QATEST of save/reload, plan switching and back-to-dropdown (the owner chose to merge before it, since
-    the app is not public yet).
+    `supabase/34-personal-plan-activity-detail.sql` **applied to Supabase 2026-12-26** (column verified). Shipped before a live check (owner's
+    call, app not public yet). Still open: a live QATEST of save/reload, plan
+    switching, back-to-dropdown, the >2.5 warning and zero sport rows.
 
 ## Next Step
 

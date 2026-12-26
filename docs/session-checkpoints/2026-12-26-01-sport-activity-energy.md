@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-26
 **Branch:** `feature/sport-activity-energy`
-**Status:** merged to `master` 2026-12-26 (owner's call, before a live QATEST); migration 34 applied; not deployed
+**Status:** shipped and deployed 2026-12-26 (merge `67ae18c`, live stamp `67ae18c-dirty`); live QATEST not run
 
 ## Current Objective
 
@@ -30,4 +30,4 @@
 
 1. `supabase/34-personal-plan-activity-detail.sql` applied to Supabase 2026-12-26 (column verified).
 2. Live QATEST: save/reload detail, switch plans, back to dropdown, >2.5 warning, zero sport rows.
-3. Deploy, then flip the plans row to `SHIPPED`.
+3. Deployed 2026-12-26; plans row flipped to `SHIPPED`.
