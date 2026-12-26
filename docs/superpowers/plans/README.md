@@ -39,6 +39,7 @@ on the checkboxes.
 | [2026-12-22-two-personal-plans.md](2026-12-22-two-personal-plans.md) | 2026-12-22 | `SHIPPED` | shipped 2026-12-22, migration 30 applied; QATEST passed on local dev against the live database |
 | [2026-12-23-evdekiler.md](2026-12-23-evdekiler.md) | 2026-12-23 | `SHIPPED` | "Evdekiler" tab in the Yemekler sheet (`DEC-065`); spec in [`docs/superpowers/specs/2026-12-23-evdekiler-design.md`](../specs/2026-12-23-evdekiler-design.md). Merged to `master` and deployed 2026-12-23 with the follow-up (slot filter and "Listeye ekle", see the spec); tested by the owner on a phone 2026-12-24 |
 | [2026-12-25-weight-log.md](2026-12-25-weight-log.md) | 2026-12-25 | `SHIPPED` | Shipped 2026-12-25 (merge `2a59403`, deployed); migration 33 applied live, local live QATEST passed. Spec in [`docs/superpowers/specs/2026-12-25-weight-log-design.md`](../specs/2026-12-25-weight-log-design.md) |
+| [2026-12-26-sport-activity-energy.md](2026-12-26-sport-activity-energy.md) | 2026-12-26 | `IN_PROGRESS` | "Sporlarımı gir": sport and daily life as a PAL input from Krause 16e (DEC-019/092). Merged to `master` 2026-12-26 (owner's call, before a live QATEST); migration 34 applied; not deployed yet — flip to `SHIPPED` with the deploy. Spec in [`docs/superpowers/specs/2026-12-26-sport-activity-energy-design.md`](../specs/2026-12-26-sport-activity-energy-design.md) |
 
 ## Status vocabulary
 

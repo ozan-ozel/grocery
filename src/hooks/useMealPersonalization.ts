@@ -437,7 +437,11 @@ export function useMealPersonalization(userId: string | null) {
     targets: calculateTargets(profile),
     update,
     setEquationSex: (value: EquationSex) => update("equationSex", value),
-    setActivity: (value: ActivityLevel) => update("activity", value),
+    // Onboarding's answer is a dropdown level, so it also leaves "Sporlarımı gir".
+    setActivity: (value: ActivityLevel) => {
+      update("activity", value);
+      update("activityDetail", null);
+    },
     setGoal: (value: PersonalGoal) => update("goal", value),
     plans,
     activePlan: plans.second ? plans.active : (1 as PlanSlot),

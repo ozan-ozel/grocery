@@ -68,6 +68,19 @@ export type AllergenClassExclusionRow = {
   createdAt: string;
 };
 
+// "Sporlarımı gir" (34): null = the five-level activity dropdown. Same shape and
+// limits as src/lib/activityEnergy.ts (isValidActivityDetail), repeated here
+// because this file does not import from src/. Keep the two in sync.
+export type ActivityDetailRow = {
+  daily: "seated" | "mixed" | "on_feet";
+  sports: {
+    sport: "walk" | "bike" | "swim" | "run";
+    tempo: "light" | "moderate" | "vigorous";
+    sessions_per_week: number;
+    minutes: number;
+  }[];
+};
+
 export type SecondPlanRow = {
   name: string;
   equation_sex: string;
@@ -77,6 +90,7 @@ export type SecondPlanRow = {
   activity: string;
   goal: string;
   waist_cm: number | null;
+  activity_detail: ActivityDetailRow | null;
 };
 
 export type PersonalPlanRow = {
@@ -96,6 +110,7 @@ export type PersonalPlanRow = {
   active_plan: 1 | 2;
   // DEC-012 self-attestation; null = not answered on any device yet (31).
   out_of_scope: boolean | null;
+  activity_detail: ActivityDetailRow | null;
 };
 
 const PLAN_NAME_MAX = 40;
@@ -135,11 +150,43 @@ const JSON_HEADERS = {
 };
 
 const SELECT_COLS =
-  "user_id,name,equation_sex,age_years,height_cm,weight_kg,activity,goal,waist_cm,excluded_food_ids,food_exclusions,allergen_class_exclusions,second_plan,active_plan,out_of_scope";
+  "user_id,name,equation_sex,age_years,height_cm,weight_kg,activity,goal,waist_cm,excluded_food_ids,food_exclusions,allergen_class_exclusions,second_plan,active_plan,out_of_scope,activity_detail";
 
 const VALID_SEX = ["female", "male"];
 const VALID_ACTIVITY = ["sedentary", "light", "moderate", "high", "very_high"];
 const VALID_GOAL = ["maintain", "loss", "gain"];
+const VALID_DAILY = ["seated", "mixed", "on_feet"];
+const VALID_SPORT = ["walk", "bike", "swim", "run"];
+const VALID_TEMPO = ["light", "moderate", "vigorous"];
+const SPORT_ROWS_MAX = 8;
+
+function intIn(v: unknown, min: number, max: number): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
+}
+
+// null stays null (option 1). Unknown keys are dropped.
+function parseActivityDetail(value: unknown): ActivityDetailRow | null | "invalid" {
+  if (value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return "invalid";
+  const v = value as Record<string, unknown>;
+  if (typeof v.daily !== "string" || !VALID_DAILY.includes(v.daily)) return "invalid";
+  if (!Array.isArray(v.sports) || v.sports.length > SPORT_ROWS_MAX) return "invalid";
+  const sports: ActivityDetailRow["sports"] = [];
+  for (const raw of v.sports) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "invalid";
+    const e = raw as Record<string, unknown>;
+    if (typeof e.sport !== "string" || !VALID_SPORT.includes(e.sport)) return "invalid";
+    if (typeof e.tempo !== "string" || !VALID_TEMPO.includes(e.tempo)) return "invalid";
+    if (!intIn(e.sessions_per_week, 1, 14) || !intIn(e.minutes, 10, 300)) return "invalid";
+    sports.push({
+      sport: e.sport as ActivityDetailRow["sports"][number]["sport"],
+      tempo: e.tempo as ActivityDetailRow["sports"][number]["tempo"],
+      sessions_per_week: e.sessions_per_week,
+      minutes: e.minutes,
+    });
+  }
+  return { daily: v.daily as ActivityDetailRow["daily"], sports };
+}
 const VALID_REASONS = ["allergy", "intolerance", "unclear", "preference", "unclassified"];
 const VALID_ALLERGEN_CLASSES = [
   "gluten_cereals",
@@ -229,6 +276,10 @@ function parseSecondPlan(value: unknown): SecondPlanRow | null | "invalid" {
   if (outOfRange({ age_years: age, height_cm: height, weight_kg: weight, waist_cm: waist })) {
     return "invalid";
   }
+  // Absent = parsed as null here; handleWrite then keeps the stored value (an
+  // older bundle that predates 34 sends plan 2 without the key).
+  const detail = p.activity_detail === undefined ? null : parseActivityDetail(p.activity_detail);
+  if (detail === "invalid") return "invalid";
   return {
     name,
     equation_sex: p.equation_sex,
@@ -238,6 +289,7 @@ function parseSecondPlan(value: unknown): SecondPlanRow | null | "invalid" {
     activity: p.activity,
     goal: p.goal,
     waist_cm: waist,
+    activity_detail: detail,
   };
 }
 
@@ -309,6 +361,7 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     second_plan?: unknown;
     active_plan?: unknown;
     out_of_scope?: unknown;
+    activity_detail?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -405,6 +458,15 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
   }
   const scope = typeof body.out_of_scope === "boolean" ? { out_of_scope: body.out_of_scope } : {};
 
+  // Same rule for activity_detail: absent leaves the column as it is, null
+  // clears it (back to the dropdown).
+  let detail: { activity_detail: ActivityDetailRow | null } | Record<string, never> = {};
+  if (body.activity_detail !== undefined) {
+    const parsed = parseActivityDetail(body.activity_detail);
+    if (parsed === "invalid") return json({ error: "invalid activity_detail" }, 400);
+    detail = { activity_detail: parsed };
+  }
+
   // The weight log wins over the request. The profile is saved local-first as a
   // whole document after a debounce, so a stale device can send an old weight:
   // a plan with log entries takes its weight and waist from the log instead.
@@ -429,9 +491,28 @@ async function handleWrite(request: Request, user: AuthUser): Promise<Response> 
     return json({ error: `failed to read weight entries: ${reason}` }, 502);
   }
 
+  // A plan 2 body without activity_detail (a bundle older than 34) keeps the
+  // stored detail instead of clearing it.
+  const secondBody = body.second_plan as Record<string, unknown> | null | undefined;
+  if (structure?.second_plan && secondBody && !("activity_detail" in secondBody)) {
+    try {
+      const rows = await restRows<Pick<PersonalPlanRow, "second_plan">>(
+        `${restBase(supabaseUrl)}/personal_plan?select=second_plan&user_id=eq.${encodeURIComponent(
+          user.userId
+        )}`,
+        { headers: userRestHeaders(user) }
+      );
+      structure.second_plan.activity_detail = rows[0]?.second_plan?.activity_detail ?? null;
+    } catch (e) {
+      const reason = e instanceof SupabaseError ? e.message : "request failed";
+      return json({ error: `failed to read personal plan: ${reason}` }, 502);
+    }
+  }
+
   const payload = {
     ...(structure ?? {}),
     ...scope,
+    ...detail,
     user_id: user.userId,
     name,
     equation_sex: body.equation_sex,

@@ -5,6 +5,12 @@ import { Input } from "@/components/ui/input";
 import { SmoothPillTabs } from "@/components/ui/smooth-pill";
 import { DropdownChevronButton } from "@/components/DropdownChevronButton";
 import { Field, NumberInput, Select } from "@/components/PersonalPlanFields";
+import { ActivityDetailFields } from "@/components/ActivityDetailFields";
+import {
+  computeDetailedPal,
+  formatPal,
+  type ActivityDetail,
+} from "@/lib/activityEnergy";
 import {
   ACTIVITY_OPTIONS,
   ACTIVITY_DESCRIPTIONS,
@@ -55,7 +61,9 @@ import { WeightLogCard } from "@/components/WeightLogCard";
 import { formatMeasure } from "@/components/WeightChart";
 import {
   calculateTargets,
+  nearestActivityLevel,
   validateProfile,
+  type PersonalTargets,
   type PersonalProfile,
   type PlanBody,
 } from "@/lib/mealPersonalization";
@@ -156,9 +164,26 @@ const SCHOENFELD_2018_SOURCE: Source = {
 // food) rather than a per-kg rule, so DRI stays as context, not as the
 // source of the range.
 const KRAUSE_SOURCE: Source = {
-  label: "Krause and Mahan's Food & the Nutrition Care Process, 16. Baskı (2022), s. 218: 30-35 mL/kg",
+  label: "Krause and Mahan's Food & the Nutrition Care Process, 16. Baskı (2023), s. 218: 30-35 mL/kg",
   badge: "Krause",
 };
+// "Sporlarımı gir" (src/lib/activityEnergy.ts): PAL = 1.1 + daily-life and
+// sport increments, all from Krause 16e. The hour budgets behind the daily-life
+// options and the 0.057 conversion of Appendix 10 are our derivations; the
+// "Nasıl hesaplanıyor?" item says so.
+const KRAUSE_PAL_SOURCE: Source = {
+  label: "Krause 16. Baskı (2023), s. 24, Tablo 2.3: PAL bantları ve 1,1 + aktivite artışları yöntemi",
+  badge: "Krause s. 24",
+};
+const KRAUSE_TABLE24_SOURCE: Source = {
+  label: "Krause 16. Baskı (2023), s. 25, Tablo 2.4: günlük işler ve sporların saatlik PAL artışı",
+  badge: "Krause s. 25",
+};
+const KRAUSE_APPX10_SOURCE: Source = {
+  label: "Krause 16. Baskı (2023), s. 1064-1066, Ek 10: sporlarda hıza göre saatlik kalori",
+  badge: "Krause Ek 10",
+};
+const DETAIL_SOURCE_FEATURE = "Günlük yaşam ve spor (ayrıntılı yol)";
 const USDA_FDC_SOURCE: Source = {
   label: "USDA ARS, FoodData Central (kamu malı, CC0)",
   href: "https://fdc.nal.usda.gov/",
@@ -181,6 +206,10 @@ const SOURCE_GROUPS: { feature: string; sources: Source[] }[] = [
   {
     feature: "Günlük aktivite seviyesi",
     sources: [FAO_2004_SOURCE],
+  },
+  {
+    feature: DETAIL_SOURCE_FEATURE,
+    sources: [KRAUSE_PAL_SOURCE, KRAUSE_TABLE24_SOURCE, KRAUSE_APPX10_SOURCE],
   },
   {
     feature: "Protein, yağ, karbonhidrat ve lif aralıkları",
@@ -223,6 +252,7 @@ const REFERRER_EXACT_BADGES: Record<string, Set<string>> = {
   "Profil girdileri ve enerji planlama çerçevesi": new Set(["NIDDK"]),
   "Bazal metabolizma, koruma ve hedef kalorisi": new Set(["Endotext"]),
   "Günlük aktivite seviyesi": new Set(["FAO 2004"]),
+  [DETAIL_SOURCE_FEATURE]: new Set(["Krause s. 25"]),
   "Protein, yağ, karbonhidrat ve lif aralıkları": new Set(["DRI"]),
   "BMI ve bel çevresi bağlamı": new Set(["Endotext"]),
   "Su ihtiyacı (temel sıvı)": new Set(["Krause"]),
@@ -272,8 +302,11 @@ function draftDiffers(
 ): boolean {
   if (draft.scope !== scope) return true;
   const saved = bodyFrom(profile);
-  return (Object.keys(draft.body) as (keyof PlanBody)[]).some(
-    key => draft.body[key] !== saved[key],
+  return (Object.keys(draft.body) as (keyof PlanBody)[]).some(key =>
+    key === "activityDetail"
+      ? JSON.stringify(draft.body.activityDetail ?? null) !==
+        JSON.stringify(saved.activityDetail ?? null)
+      : draft.body[key] !== saved[key],
   );
 }
 
@@ -1196,35 +1229,95 @@ export function PersonalPlanView({ userId }: Props) {
                           sourceReferrerRefs.current["Günlük aktivite seviyesi"] = el;
                         }}
                         className={cn(
-                          "rounded transition-colors duration-700",
+                          "col-span-2 space-y-2 rounded transition-colors duration-700",
                           highlightedReferrer === "Günlük aktivite seviyesi" &&
                             "jump-star bg-signal/10 ring-2 ring-signal/50",
                         )}>
-                        <Field
-                          label="Günlük aktivite"
-                          sourceBadge={showSources ? "FAO 2004" : undefined}
-                          onSourceBadgeClick={() =>
-                            jumpToSource("Günlük aktivite seviyesi")
-                          }
-                          info={`${ACTIVITY_INFO_INTRO}\n\n${ACTIVITY_DESCRIPTIONS[shown.activity]}`}>
-                          <Select
-                            className={LOCKED_FIELD_CLASS}
-                            disabled={!editing}
-                            value={shown.activity}
-                            onChange={event =>
+                        <SmoothPillTabs
+                          surface="page"
+                          className={cn(!editing && "pointer-events-none opacity-70")}
+                          value={shown.activityDetail ? "detail" : "level"}
+                          onChange={(mode: string) => {
+                            if (!editing) return;
+                            if (mode === "detail") {
+                              const start: ActivityDetail = { daily: "seated", sports: [] };
+                              setDraftField("activityDetail", start);
                               setDraftField(
                                 "activity",
-                                (event.target as HTMLSelectElement)
-                                  .value as typeof profile.activity,
-                              )
-                            }>
-                            {ACTIVITY_OPTIONS.map(option => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </Select>
-                        </Field>
+                                nearestActivityLevel(computeDetailedPal(start).totalPal),
+                              );
+                            } else {
+                              setDraftField("activityDetail", null);
+                              // Back to the level the saved plan showed, when it
+                              // was on the dropdown.
+                              if (!profile.activityDetail)
+                                setDraftField("activity", profile.activity);
+                            }
+                          }}
+                          items={[
+                            { value: "level", label: "Seviye seç" },
+                            { value: "detail", label: "Sporlarımı gir" },
+                          ]}
+                        />
+                        {shown.activityDetail ? (
+                          <div
+                            ref={el => {
+                              sourceReferrerRefs.current[DETAIL_SOURCE_FEATURE] = el;
+                            }}
+                            className={cn(
+                              "space-y-2 rounded transition-colors duration-700",
+                              highlightedReferrer === DETAIL_SOURCE_FEATURE &&
+                                "jump-star bg-signal/10 ring-2 ring-signal/50",
+                            )}>
+                            <ActivityDetailFields
+                              value={shown.activityDetail}
+                              disabled={!editing}
+                              fieldClassName={LOCKED_FIELD_CLASS}
+                              sourceBadge={showSources ? "Krause s. 25" : undefined}
+                              onSourceBadgeClick={() => jumpToSource(DETAIL_SOURCE_FEATURE)}
+                              onChange={next => {
+                                setDraftField("activityDetail", next);
+                                // Keep the stored level in step with the detail, so
+                                // onboarding/old clients and the macro rules agree.
+                                setDraftField(
+                                  "activity",
+                                  nearestActivityLevel(computeDetailedPal(next).totalPal),
+                                );
+                              }}
+                            />
+                            {shownTargets?.activityBreakdown && (
+                              <ActivityBreakdownLine
+                                breakdown={shownTargets.activityBreakdown}
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <Field
+                            label="Günlük aktivite"
+                            sourceBadge={showSources ? "FAO 2004" : undefined}
+                            onSourceBadgeClick={() =>
+                              jumpToSource("Günlük aktivite seviyesi")
+                            }
+                            info={`${ACTIVITY_INFO_INTRO}\n\n${ACTIVITY_DESCRIPTIONS[shown.activity]}`}>
+                            <Select
+                              className={LOCKED_FIELD_CLASS}
+                              disabled={!editing}
+                              value={shown.activity}
+                              onChange={event =>
+                                setDraftField(
+                                  "activity",
+                                  (event.target as HTMLSelectElement)
+                                    .value as typeof profile.activity,
+                                )
+                              }>
+                              {ACTIVITY_OPTIONS.map(option => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </Select>
+                          </Field>
+                        )}
                       </div>
                       <Field
                         label="Hedef"
@@ -1715,6 +1808,39 @@ export function PersonalPlanView({ userId }: Props) {
               </li>
               <li>
                 <span className="font-medium text-foreground">
+                  Ayrıntılı yol (Sporlarımı gir):
+                </span>{" "}
+                aktivite katsayısı 1,1 (bazal metabolizma + sindirim payı) +
+                sporsuz günün artışı + sporların artışı. Spor artışı = saatlik
+                artış × haftalık saat ÷ 7. Günlük işlerin ve sporların saatlik
+                artışları Krause'un tablolarından; sporsuz gün seçeneklerindeki
+                saat dağılımları ve Ek 10'daki kalorilerin bu artışa çevrilmesi
+                (0,057 × (MET − 1), kitabın kendi tablosundan türetilmiş oran)
+                bizim varsayımımızdır. Krause'un yöntemi kendi enerji
+                denklemi içindir; burada Mifflin-St Jeor BMR ile çarpılması bir
+                yaklaşımdır. Protein ve karbonhidrat kuralları, toplam katsayıya
+                en yakın seviyeye göre uygulanır.
+                <div className="mt-1 flex flex-wrap gap-1">
+                  <SourceBadgeLink
+                    label="Krause s. 24"
+                    feature={DETAIL_SOURCE_FEATURE}
+                    onJump={jumpToSource}
+                  />
+                  <SourceBadgeLink
+                    label="Krause s. 25"
+                    feature={DETAIL_SOURCE_FEATURE}
+                    onJump={jumpToSource}
+                  />
+                  <SourceBadgeLink
+                    label="Krause Ek 10"
+                    feature={DETAIL_SOURCE_FEATURE}
+                    onJump={jumpToSource}
+                  />
+                  <TargetBadgeLink label="Koruma" onJump={jumpToTarget} />
+                </div>
+              </li>
+              <li>
+                <span className="font-medium text-foreground">
                   Günlük enerji hedefi:
                 </span>{" "}
                 Kademeli kilo kaybında koruma −400 kcal, kilo alma/performansta
@@ -1820,6 +1946,32 @@ export function PersonalPlanView({ userId }: Props) {
         </details>
       </div>
     </div>
+  );
+}
+
+function roundTo10(kcal: number): number {
+  return Math.round(kcal / 10) * 10;
+}
+
+// "Günlük yaşam 1,34 + spor 0,18 = 1,51 · Spor: günde yaklaşık 280 kcal";
+// with no sport rows only the daily-life PAL.
+function ActivityBreakdownLine({
+  breakdown,
+}: {
+  breakdown: NonNullable<PersonalTargets["activityBreakdown"]>;
+}) {
+  const hasSport = breakdown.sportPal > 0;
+  return (
+    <p className="rounded-md bg-signal/10 px-2 py-1.5 text-xs text-foreground">
+      Günlük yaşam {formatPal(breakdown.dailyPal)}
+      {hasSport && (
+        <>
+          {" "}+ spor {formatPal(breakdown.sportPal)} ={" "}
+          <span className="font-semibold">{formatPal(breakdown.totalPal)}</span>
+          {" · "}Spor: günde yaklaşık {roundTo10(breakdown.sportKcal)} kcal
+        </>
+      )}
+    </p>
   );
 }
 
@@ -1963,6 +2115,11 @@ function TargetSummary({
               feature="Bazal metabolizma, koruma ve hedef kalorisi"
               onJump={onJumpToSource}
             />
+          )}
+          {targets.activityBreakdown && targets.activityBreakdown.sportKcal > 0 && (
+            <span className="ledger px-1 text-xs text-muted-foreground">
+              içinde spor ≈ {roundTo10(targets.activityBreakdown.sportKcal)} kcal
+            </span>
           )}
         </span>
       </div>

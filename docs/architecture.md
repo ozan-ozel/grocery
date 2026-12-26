@@ -296,7 +296,7 @@ read the migration that creates or alters the table.
 | `item_category_memory` | `01` | `19` | `item-category-memory.ts` |
 | `meal_entries` | `01` and `07`; `combo_id` `12`; `eaten_at` `32` | `19` | `meal-entries.ts` |
 | `preparation_batches` | `17`; RLS drift fix `18` | `19` | `preparation-batches.ts` |
-| `personal_plan` (per user) | `08`, `09`; exclusions `10`, `13`, `15`; second plan `30`; `out_of_scope` `31` | `19` | `personal-plan.ts` |
+| `personal_plan` (per user) | `08`, `09`; exclusions `10`, `13`, `15`; second plan `30`; `out_of_scope` `31`; `activity_detail` `34` | `19` | `personal-plan.ts` |
 | `saved_meals` (per user) | `28` | `28` | `personal-plan.ts` (`/api/saved-meals`) |
 | `weight_entries` (per user and plan) | `33` | `33` | `personal-plan.ts` (`/api/weight-entries`) |
 | `nutrition` (global) | no CREATE in repo; `14`, `16`, `29` alter | `24` (SELECT only) | `nutrition.ts` |
@@ -479,6 +479,12 @@ exists it falls back to a bare device-local `v1` key with one plan only.
 An account keeps up to **two named plans** (`supabase/30-personal-plan-second-plan.sql`): the top-level columns
 are plan 1, `second_plan` (jsonb, null = none) holds plan 2's body and `active_plan` (1 or 2) says which one
 drives the meal plan's targets. Food and allergen exclusions stay top-level and are shared by both plans.
+Each plan's activity is either the five-level dropdown (`activity`, BMR × PAL point) or **"Sporlarımı gir"**
+(`activity_detail` jsonb for plan 1, `second_plan.activity_detail` for plan 2, `supabase/34-personal-plan-activity-detail.sql`;
+null = dropdown; `PlanBody.activityDetail` on the client): `PAL = 1.1 + daily-life increment + Σ sport increments`
+with Krause 16e values (`src/lib/activityEnergy.ts`), and the macro rules use the dropdown level nearest that PAL
+(`nearestActivityLevel`, also written to `activity`). `PUT` validates the detail (`parseActivityDetail`, a copy of
+`isValidActivityDetail`'s limits) and writes the column only when the body carries the key (null clears it).
 `PUT` writes `second_plan`/`active_plan` only when the body carries both, so an old client leaves them
 untouched. On the client one shared store per user (`useMealPersonalization`, pure helpers in
 `src/lib/personalPlans.ts`) serves every mount; `profile` is the active plan plus the shared exclusions. Only user

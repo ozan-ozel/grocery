@@ -14,8 +14,9 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-26):** branch `master`, HEAD = `origin/master` = `b5219a7`; uncommitted:
-  this status update and the usual `.serena/project.yml` change. Production runs the code of `b5219a7`, stamped
+- **Repo (verified with git, 2026-12-26):** before this commit, `master` = `origin/master` = `020256a`; the
+  "Sporlarımı gir" work is committed on `feature/sport-activity-energy` and merged into `master` with this update;
+  uncommitted afterwards: only the usual `.serena/project.yml` change. Production runs the code of `b5219a7`, stamped
   `7ec55c8-dirty` by `/api/keep-alive` (deployed before the commits).
 - **Shipped and deployed 2026-12-26:** Meal Plan's evening suggestions are a closed-by-default "Akşam için
   fikirler" section (open state per device, `grocery.eveningIdeasOpen.v1`); bottom-nav switches animate with a
@@ -85,10 +86,12 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
    checkpoint [09-21-01](session-checkpoints/2026-09-21-01-meal-plan-cards-clear-undo.md).
 10. **Stale pointers in historical records, left alone on purpose** (old `SESSION_FOLLOWUP.md` name, retired
     architecture headings); they are snapshots.
-11. **Sport/activity as an energy input — owner wants it, on hold (2026-12-26).** Not a separate workout tracker:
-    weekly activities (type, days, minutes) on Kişisel Plan refine the PAL term, and macros follow from energy
-    ([`sport-training-mvp.md`](mvp-scope/sport-training-mvp.md), DEC-092–095). Starting it first means reopening
-    the 2026-09-15 decision that deferred it to V3, then sourcing each activity's energy-cost band.
+11. **Sport/activity as an energy input — merged to `master` 2026-12-26, not deployed, live QATEST not run.**
+    Kişisel Plan's "Sporlarımı gir" path (Krause 16e values,
+    [`sport-training-mvp.md`](mvp-scope/sport-training-mvp.md), [plan](superpowers/plans/2026-12-26-sport-activity-energy.md)).
+    `supabase/34-personal-plan-activity-detail.sql` **applied to Supabase 2026-12-26** (column verified). Before merge and
+    deploy: a live QATEST of save/reload, plan switching and back-to-dropdown (the owner chose to merge before it, since
+    the app is not public yet).
 
 ## Next Step
 
