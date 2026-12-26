@@ -74,6 +74,9 @@ export type PersonalTargets = {
     sportPal: number;
     totalPal: number;
     sportKcal: number;
+    // Longest single session in minutes (0 without sports), for the
+    // during-exercise fluid line under the Su card (DEC-047).
+    longestSessionMin: number;
   } | null;
   warnings: string[];
   assumptions: string[];
@@ -280,7 +283,14 @@ export function calculateTargets(
     ),
     waterMl,
     activityBreakdown: detailed
-      ? { ...detailed, sportKcal: round(bmr * detailed.sportPal) }
+      ? {
+          ...detailed,
+          sportKcal: round(bmr * detailed.sportPal),
+          longestSessionMin: Math.max(
+            0,
+            ...(profile.activityDetail?.sports ?? []).map(s => s.minutes),
+          ),
+        }
       : null,
     warnings,
     assumptions: [

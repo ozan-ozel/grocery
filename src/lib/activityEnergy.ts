@@ -178,7 +178,26 @@ export function isValidActivityDetail(value: unknown): value is ActivityDetail {
   });
 }
 
+// Two places, half up. toFixed alone rounds the binary value, so 1.1 + 0.235
+// (stored as 1.33499...) would print as "1,33".
+export function roundPal(pal: number): number {
+  return Math.round(Number((pal * 100).toPrecision(12))) / 100;
+}
+
 // Turkish decimal comma, two places ("1,34").
 export function formatPal(pal: number): string {
-  return pal.toFixed(2).replace(".", ",");
+  return roundPal(pal).toFixed(2).replace(".", ",");
+}
+
+// Fluid during exercise (DEC-047): ACSM 2007 (Sawka et al.) suggests starting
+// at 0.4-0.8 L per hour and tailoring it by pre/post-session weighing; SN4
+// ch. 9 repeats that advice. Scaled by one session's length.
+export const SPORT_FLUID_ML_PER_HOUR = { min: 400, max: 800 } as const;
+
+export function sessionFluidMl(minutes: number): { min: number; max: number } {
+  const hours = minutes / 60;
+  return {
+    min: Math.round((SPORT_FLUID_ML_PER_HOUR.min * hours) / 50) * 50,
+    max: Math.round((SPORT_FLUID_ML_PER_HOUR.max * hours) / 50) * 50,
+  };
 }
