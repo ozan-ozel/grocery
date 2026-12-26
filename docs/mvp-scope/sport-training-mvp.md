@@ -5,7 +5,7 @@ structured training-data capture surface exists.
 
 **Status (2026-12-26):** reopened by the owner — the 2026-09-15 decision deferring this domain to V3 is lifted.
 The owner's framing matches this file: activity enters as calories (the PAL term), not as a separate
-sport section. **Energy half built (merged to `master` 2026-12-26, not deployed, live QATEST not run;
+sport section. **Energy half built (shipped and deployed 2026-12-26 (merge `67ae18c`), live QATEST not run;
 `supabase/34-personal-plan-activity-detail.sql` applied to Supabase 2026-12-26):** Kişisel Plan's "Sporlarımı gir" path — daily life without
 sport (three options) plus walking/cycling/swimming/running with tempo, days/week and minutes — builds the PAL as
 Krause 16e does (1.1 + daily + sport increments, Tables 2.3/2.4 and Appendix 10; registry in

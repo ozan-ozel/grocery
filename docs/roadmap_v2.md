@@ -90,7 +90,7 @@
 
 	Move this to V2, Backlog
 
-## Sport/Training Data - PARTIAL (energy half merged 2026-12-26, not yet deployed: "Sporlarımı gir" refines PAL from Krause 16e; macro/fluid hooks not built), see docs/mvp-scope/sport-training-mvp.md
+## Sport/Training Data - PARTIAL (energy half shipped and deployed 2026-12-26: "Sporlarımı gir" refines PAL from Krause 16e; macro/fluid hooks not built), see docs/mvp-scope/sport-training-mvp.md
 
 	We are planning to get activity a bit more detailed in the onboarding process during energy individualization. So we need a mvp scope (not very detailed) for this one. Include HIIT, Fitness, cross fit, walking, cycling, swimmming, running for now, if these are too much, propose an expandable structure to add these info (mapping activities to macro values) iteratively.
 
