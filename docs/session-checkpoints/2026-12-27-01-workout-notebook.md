@@ -34,7 +34,7 @@
 
 ## Next Step
 
-Deploy (owner). Not checked: a real phone (soft keyboard, iOS Safari), dark theme, plan 2 live.
+Deployed 2026-12-27 (merge `93248f1`). Not checked: a real phone (soft keyboard, iOS Safari), dark theme, plan 2 live.
 
 ## QATEST and agent sign-in (same day)
 

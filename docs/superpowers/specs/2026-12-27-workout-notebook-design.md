@@ -1,7 +1,7 @@
 # Antrenman defteri (workout notebook) — design
 
 **Date:** 2026-12-27
-**Status:** approved 2026-12-27; built on `feature/workout-notebook`, not shipped yet
+**Status:** approved 2026-12-27; shipped and deployed 2026-12-27 (merge `93248f1`)
 **Domain:** sport and training (`docs/mvp-scope/sport-training-mvp.md`). That file lists "Per-session logging"
 under *Out of scope*; the owner lifted that line on 2026-12-27 for this notebook. It stays outside the nutrition
 chain: no DEC is implemented by it, and nothing it records feeds energy, PAL or macros.
