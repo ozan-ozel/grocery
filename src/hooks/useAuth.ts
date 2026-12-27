@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   clearBootCaches,
+  clearWorkoutQueue,
   loadCachedState,
   loadLastTenant,
   loadSessionHint,
@@ -158,6 +159,7 @@ export function useAuth() {
       body: JSON.stringify(feedback ?? {}),
     });
     if (!res.ok) throw new Error(`account deletion failed (${res.status})`);
+    if (cachedRef.current?.userId) clearWorkoutQueue(cachedRef.current.userId);
     clearBootCaches();
     cachedRef.current = null;
     setSession(undefined);

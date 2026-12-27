@@ -8,8 +8,7 @@
 # enabled, and tears it down again. Hard boundaries, all deliberate:
 #
 #   * It never reads any environment file, and never touches any secret or credential of any kind. It
-#     never mints a login token either - that step needs the caller to present the agent secret, so it lives
-#     in scripts/agent-mint.mjs, which the developer runs by hand in their own terminal.
+#     never signs in either: api/agent-login.ts does that, for *@local.dev accounts only.
 #   * It only ever stops a process it started itself: the root PID *and* its process-start-time are recorded
 #     and must both still match (guards against PID reuse), and the port listener is recorded only if it is a
 #     descendant of that root. A server it did not start is never stopped, restarted or modified.
@@ -402,7 +401,7 @@ function Invoke-Up($Ctx, [switch]$EarlyRestore) {
   else {
     Write-Host 'NOTE: api/agent-login.ts is temporarily commented out in .vercelignore until `down` - do not deploy or commit in this state.'
   }
-  Write-Host 'Next: run `npm run agent-mint` in your own terminal and paste the redeem URL to the agent. When finished: `npm run agent-session -- down`.'
+  Write-Host 'Next: open http://localhost:3000/api/agent-login?_action=login in the test browser. When finished: `npm run agent-session -- down`.'
   return 0
 }
 

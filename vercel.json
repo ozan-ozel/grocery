@@ -17,6 +17,10 @@
       "destination": "/api/personal-plan?_resource=weight-entries"
     },
     {
+      "source": "/api/workouts",
+      "destination": "/api/personal-plan?_resource=workouts"
+    },
+    {
       "source": "/api/keep-alive",
       "destination": "/api/nutrition?_resource=keep-alive"
     }

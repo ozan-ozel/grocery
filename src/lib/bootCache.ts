@@ -36,10 +36,18 @@ export const PERSONAL_PLAN_KEY_V1 = "grocery.personalPlan.v1";
 export const PERSONAL_PLAN_KEY_V2 = "grocery.personalPlan.v2";
 // Kişisel Plan's unsaved edit, kept so closing the app does not lose it (src/lib/planDraft.ts).
 export const PERSONAL_PLAN_DRAFT_KEY = "grocery.personalPlanDraft.v1";
+// The training notebook's device copy (src/lib/workoutStore.ts), per user and plan.
+export const WORKOUT_CACHE_KEY = "grocery.workoutCache.v1";
+// Its unsent writes. Kept by clearBootCaches on purpose: a session that expired
+// while the phone was offline would otherwise lose the sets logged meanwhile.
+// Keyed by user, and sent only once the server confirmed that same user.
+// Account deletion removes them (clearWorkoutQueue).
+export const WORKOUT_QUEUE_KEY = "grocery.workoutQueue.v1";
 const PERSONAL_PLAN_PREFIXES = [
   `${PERSONAL_PLAN_KEY_V1}:`,
   `${PERSONAL_PLAN_KEY_V2}:`,
   `${PERSONAL_PLAN_DRAFT_KEY}:`,
+  `${WORKOUT_CACHE_KEY}:`,
 ];
 
 // Evdekiler's day-scoped edits (src/lib/pantryEdits.ts), one key per tenant.
@@ -173,6 +181,15 @@ export function clearBootCaches() {
     for (const key of stale) localStorage.removeItem(key);
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(ACTIVE_TENANT_KEY);
+  } catch {
+    // Best-effort.
+  }
+}
+
+// The account is gone, so its unsent notebook writes have nowhere to go.
+export function clearWorkoutQueue(userId: string) {
+  try {
+    for (const plan of [1, 2]) localStorage.removeItem(`${WORKOUT_QUEUE_KEY}:${userId}:${plan}`);
   } catch {
     // Best-effort.
   }

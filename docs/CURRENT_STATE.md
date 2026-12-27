@@ -1,6 +1,6 @@
 # Current State
 
-_Last updated: 2026-12-26._
+_Last updated: 2026-12-27._
 
 This file describes the current project state and how to continue from it. It is not a historical session log,
 architecture document, roadmap, or task archive. The historical record of past sessions is a separate thing:
@@ -14,11 +14,15 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-27):** before this commit, `master` = `origin/master` = `334de20` (merge of
-  `fix/personal-plan-touch-polish`). Production runs `334de20` (stamp `334de20-dirty`, `/api/keep-alive`). Branch
-  `feature/update-badge` (this commit): one update check at launch and an Ayarlar badge while a new version waits.
-  Uncommitted: the usual `.serena/project.yml` and the draft
-  `docs/superpowers/specs/2026-12-27-workout-notebook-design.md` (antrenman defteri, awaiting owner approval).
+- **Repo (2026-12-27):** before this merge, `master` = `origin/master` = `9a2ff1a` (merge of `feature/update-badge`:
+  one update check at launch and an Ayarlar badge while a new version waits). Last known production commit:
+  `334de20`. Branch `feature/workout-notebook` (this commit) holds the training notebook and the secret-free
+  `agent-login`. Uncommitted: the usual `.serena/project.yml`.
+- **Built 2026-12-27, not deployed — training notebook ("Antrenman defteri"):** training days, moves and dated sets
+  on Kişisel Plan, with an unsent-writes queue. `supabase/35-workout-notebook.sql` **applied to Supabase
+  2026-12-27** (tables, RLS, indexes verified); local QATEST at phone width **passed**
+  2026-12-27. What it does: [`architecture.md`](architecture.md) § Personal meal planning → Training notebook; record:
+  [12-27-01](session-checkpoints/2026-12-27-01-workout-notebook.md).
 - **Shipped and deployed 2026-12-27:** sheets and modals portaled to `<body>` (the bottom nav no longer cuts them
   off) and animated on every close path; whole Kilo takibi card opens the history; Profil header toggles; press
   glow on collapsible cards; no red flash when "Nasıl hesaplanıyor?" / "Kaynaklar" close; the gradient edge stops
@@ -102,7 +106,9 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Next Step
 
-On a phone, switch bottom-nav tabs: the page slides in from the new tab's side, the pill lands exactly on each
+Training notebook: deploy (owner).
+
+Then, on a phone, switch bottom-nav tabs: the page slides in from the new tab's side, the pill lands exactly on each
 tab, and scroll positions come back. Also check a plan-2 Kaydet that changes goal and weight together, then reload: both must stay (the
 conditional plan-2 sync was not exercised live). Open item 1 can be tested on a phone any time.
 

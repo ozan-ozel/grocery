@@ -130,18 +130,17 @@ export function relativeDay(measuredOn: string, today: string): string {
   return days === 1 ? "dün" : `${days} gün önce`;
 }
 
-// SVG coordinates for one measure, oldest first. x follows the calendar, so a
-// gap in the log shows as a gap; y spans the data plus 1 kg / cm on each side.
+// One dated value of a chart (SeriesChart): a weight, a waist, a day's best set.
+export type SeriesPoint = { id: string; date: string; value: number };
+
+// SVG coordinates for a dated series, oldest first. x follows the calendar, so
+// a gap in the log shows as a gap; y spans the data plus 1 unit on each side.
 export function chartPoints(
-  entries: WeightEntry[],
-  measure: "weight" | "waist",
+  data: SeriesPoint[],
   box: { width: number; height: number; pad: number }
-): { points: { x: number; y: number; entry: WeightEntry }[]; min: number; max: number } {
-  const series = entries
-    .flatMap((entry) => {
-      const value = measure === "weight" ? entry.weightKg : entry.waistCm;
-      return value === null ? [] : [{ entry, value, day: dayNumber(entry.measuredOn) }];
-    })
+): { points: { x: number; y: number; item: SeriesPoint }[]; min: number; max: number } {
+  const series = data
+    .map((item) => ({ item, value: item.value, day: dayNumber(item.date) }))
     .sort((a, b) => a.day - b.day);
   if (series.length === 0) return { points: [], min: 0, max: 0 };
 
@@ -154,11 +153,11 @@ export function chartPoints(
   const innerHeight = box.height - 2 * box.pad;
 
   return {
-    points: series.map(({ entry, value, day }) => ({
+    points: series.map(({ item, value, day }) => ({
       // A single point sits in the middle.
       x: box.pad + (span === 0 ? 0.5 : (day - first) / span) * innerWidth,
       y: box.pad + ((max - value) / (max - min)) * innerHeight,
-      entry,
+      item,
     })),
     min,
     max,
