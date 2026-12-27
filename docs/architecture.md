@@ -341,12 +341,11 @@ it was removed as dead code (the old, now-historical `docs/archive/roadmap.md` #
 - **Logo and boot splash:** a handwritten lowercase g (drawn with ChatGPT, then redrawn in the exact theme colours):
   red on white for the light theme (matching the home-screen icon), blue on slate for Arduvaz. `public/brand/mark-{light,dark}.png` feed `BrandMark`
   in `src/components/BrandMark.tsx`; CSS on `data-theme` picks the image. The boot splash (`BootSplash`, repeated inside
-  `#app` in `index.html` so it paints before the script runs) has **no logo**: Android's own launch splash already shows
-  the icon, at a size and position that vary per phone, and a second logo never lined up with it (it visibly jumped).
-  It is a blank screen (white, matching the manifest's `background_color`, so Android's white icon tile shows no
-  square; Arduvaz starts white too and fades to its page colour over 0.6 s, `boot-splash-dusk`, with each later
-  `BootSplash` put on the static copy's animation clock so a re-render does not start white again) with a centred loading bar that fades in only after 1 s, so a normal start
-  goes straight on to the page skeleton. `mark-light.png` is the 1024 icon resized to 640 px. The service worker's version hash includes these
+  `#app` in `index.html` so it paints before the script runs) shows the logo tile, the
+  name and a loading bar. Android's own launch splash shows the icon first, at a size and position that vary per phone, so
+  the two can never line up: ours starts blank white (the manifest's `background_color`), settles into the page colour over
+  0.6 s and fades its content in after 0.25 s, instead of a second logo jumping into place. A quick start is over before it
+  shows. Each later `BootSplash` is put on the static copy's animation clock, so a remount does not start it over. `mark-light.png` is the 1024 icon resized to 640 px. The service worker's version hash includes these
   files' bytes (`PUBLIC_PRECACHE` in `vite.config.ts`), so redrawing one updates installed phones. The home-screen icons in
   `public/icons/` are a red g on white (it stands out on dark and light wallpapers): Android does not switch a web app's icon by theme. The inline theme script in
   `index.html` applies the saved theme before that first paint; editing it changes the `sha256-` hash the CSP in
@@ -479,6 +478,11 @@ signed-in *user*, not per household (a household can have several invited member
 that paints first while the server copy wins (same pattern as item-category memory); before a session
 exists it falls back to a bare device-local `v1` key with one plan only.
 
+`PersonalPlanView` holds the page's state: edit mode and its draft, saving, plan switching, the weight-entry retries and
+the jumps between values and sources. The parts it renders are their own files: `PlanProfileFields` (the Profil fields),
+`PlanExclusions` ("Önerilmesin" and the allergen groups, with their own state), `PlanTargets` ("Günlük hedeflerin"),
+`PlanCalculationNotes`, `PlanSources` (the citations and their badges) and `PlanDisclosure` (the folding card shell).
+
 An account keeps up to **two named plans** (`supabase/30-personal-plan-second-plan.sql`): the top-level columns
 are plan 1, `second_plan` (jsonb, null = none) holds plan 2's body and `active_plan` (1 or 2) says which one
 drives the meal plan's targets. Food and allergen exclusions stay top-level and are shared by both plans.
@@ -594,7 +598,9 @@ is reachable without a connection only if the app was already open.
 UI: `WorkoutNotebookCard` (shown when `WeightLogCard` is), `WorkoutBoardSheet`, `WorkoutExerciseSheet`. Sets are
 entered on the board itself (`WorkoutSetForm` inside a card, `WorkoutMoveForm` for a new move with its first set) or
 in the move's sheet; the list with an open form or menu is wider than the others. The chart's
-point for a date is its best single set, never a total. Pure helpers are in `src/lib/workoutLog.ts`.
+point for a date is its best single set, never a total. Pure helpers are in `src/lib/workoutLog.ts`. A day's colour is
+its place in the order (`PenMark.tsx`, the `--pen-1…7` tokens in `src/index.css`), never stored; the squared paper is the
+`.graph-paper` class, passed to the sheet through `BottomSheet`'s `className`.
 
 ### Saved meals (Yemeklerim)
 
@@ -665,6 +671,11 @@ suggestion creates its entries already eaten. `MacroSummaryCard` ("GÜNÜN MAKRO
 eaten totals and shows the rest as "N plan" on each tile's own last line; the per-slot headers and the remaining budget behind the
 evening suggestions still count the whole plan (`useMealPlan.eatenNutrition(eaten)` vs `dailyNutrition()`).
 
+**Frequent foods.** The "Ürünler" sheet (`FoodSearchModal`) opens with up to eight foods the household picked one by
+one in the last 30 days, recent and often first, each with its last amount filled in (`src/hooks/useFrequentFoods.ts`).
+It is derived from `meal_entries` (no table or key of its own); entries that came with a meal or a batch do not count,
+and hard-excluded foods and allergen classes are left out of the section.
+
 New entries get `position` = one past the slot's highest position, read from the live cache — the server
 orders by `(date, slot, position)` only, so entries sharing a position come back in arbitrary order.
 
@@ -727,11 +738,10 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
   where the ring alone is used), so it stays theme-aware. The same rule marks the AppHeader title
   pencil chip and the active bottom-nav tab — there a single pill element slides between the tabs
   instead of each tab switching its own background.
-- **Bottom-nav section changes** — `selectSection` (App.tsx) runs the switch through
-  `runPageTransition` ([src/lib/pageTransition.ts](../src/lib/pageTransition.ts)): a View Transition in
-  which only `<main>` (`view-transition-name: page`) fades and shifts toward the new tab's side, while the
-  bar (`bottom-nav`) stays still; the CSS is in [src/index.css](../src/index.css). Without the API or with
-  reduced motion the switch is instant. Each section keeps its own scroll position for the session (a
+- **Bottom-nav section changes** — `selectSection` (App.tsx) runs the switch and then
+  `playPageEnter` ([src/lib/pageTransition.ts](../src/lib/pageTransition.ts)) fades `<main>` in with a small shift from
+  the new tab's side. Not a View Transition on purpose: that freezes every frame while the new page renders, which
+  made the nav's sliding pill stop halfway and jump on phones. With reduced motion the switch is instant. Each section keeps its own scroll position for the session (a
   ref in App), restored in a layout effect; a first visit starts at the top.
   Implemented once in [src/components/ui/smooth-pill.tsx](../src/components/ui/smooth-pill.tsx):
   `<SmoothPillTabs value={...} onChange={...} items={[{ value, label }]} />` for the common case
@@ -753,8 +763,8 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
   vars that `useVisualViewportVars` publishes from `AppShell`). Give the sheet's scrolling list
   `min-h-0 overflow-y-auto overscroll-contain` so it — not the search field — shrinks under the
   keyboard. For a search whose results render inline below a field, call `useRevealAboveKeyboard`.
-  The sheet is portaled to `<body>`: `<main>` carries `view-transition-name: page`, which makes it its own
-  stacking context, so an overlay rendered inside it sits under the bottom nav. The same holds for
+  The sheet is portaled to `<body>`: `<main>` becomes its own stacking context while the page change
+  animates it, so an overlay rendered inside it could sit under the bottom nav. The same holds for
   `ConfirmModal`, `InfoModal` and `UnsavedChangesDialog`, which portal too. Every close path (X, backdrop,
   Escape, swipe) slides the sheet out before it unmounts; the modals fade on their cancel paths through
   `useExitTransition`.

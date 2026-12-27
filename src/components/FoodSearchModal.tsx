@@ -3,10 +3,22 @@ import { Search } from "lucide-react";
 import type { Nutrition } from "@/lib/nutrition";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
+import {
+  hasHardAllergenClassExclusion,
+  hasHardExclusion,
+  type AllergenClassExclusion,
+  type FoodExclusion,
+} from "@/lib/foodExclusions";
+import type { FrequentFood } from "@/hooks/useFrequentFoods";
 
 type Props = {
   title: string;
   foods: Nutrition[];
+  // Best first; shown above the rest, with the last amount filled in.
+  frequentFoods: FrequentFood[];
+  // Kept out of the frequent section, which is a suggestion.
+  exclusions: FoodExclusion[];
+  allergenExclusions: AllergenClassExclusion[];
   isOpen: boolean;
   onClose: () => void;
   onSelect: (food: Nutrition, quantityG: number) => void;
@@ -15,6 +27,9 @@ type Props = {
 export function FoodSearchModal({
   title,
   foods,
+  frequentFoods,
+  exclusions,
+  allergenExclusions,
   isOpen,
   onClose,
   onSelect,
@@ -25,18 +40,33 @@ export function FoodSearchModal({
 
   const queryLower = query.trim().toLocaleLowerCase("tr-TR");
   const activeFoods = foods.filter(food => food.is_active !== false);
+  const lastQuantity = new Map(frequentFoods.map(({ foodId, lastQuantityG }) => [foodId, lastQuantityG]));
+  const frequent = frequentFoods
+    .map(({ foodId }) => activeFoods.find(food => food.name_tr === foodId))
+    .filter(
+      (food): food is Nutrition =>
+        !!food &&
+        !hasHardExclusion(exclusions, food) &&
+        !hasHardAllergenClassExclusion(allergenExclusions, food),
+    );
   const results = queryLower
     ? activeFoods.filter((food) =>
         food.name_tr.toLocaleLowerCase("tr-TR").includes(queryLower) ||
         (food.aliases ?? []).some(alias => alias.toLocaleLowerCase("tr-TR").includes(queryLower)),
       )
-    : activeFoods.slice(0, 30);
+    : activeFoods.filter(food => !frequent.includes(food)).slice(0, 30);
 
   function handleSelect(food: Nutrition) {
     const quantityG = parseDecimal(quantity);
     if (!Number.isFinite(quantityG) || quantityG <= 0) return;
     onSelect(food, quantityG);
     resetModal();
+  }
+
+  function pick(food: Nutrition) {
+    const last = lastQuantity.get(food.name_tr);
+    setQuantity(last === undefined ? "100" : String(last).replace(".", ","));
+    setSelected(food);
   }
 
   function resetModal() {
@@ -47,6 +77,28 @@ export function FoodSearchModal({
   }
 
   if (!isOpen) return null;
+
+  const renderFood = (food: Nutrition) => (
+    <button
+      key={food.name_tr}
+      type="button"
+      onClick={() => pick(food)}
+      className="w-full text-left rounded-lg border border-border bg-background p-3 hover:bg-accent active:bg-accent transition-colors">
+      <div className="flex items-start justify-between">
+        <div className="flex-1">
+          <h4 className="font-medium text-foreground text-sm">
+            {food.name_tr}
+          </h4>
+          <p className="text-xs text-muted-foreground mt-1">
+            100g: {Math.round(food.kcal_per_100)} kcal · P:{" "}
+            {Math.round(food.protein_g)}g · K:{" "}
+            {Math.round(food.carbs_g)}g · Y:{" "}
+            {Math.round(food.fat_g)}g
+          </p>
+        </div>
+      </div>
+    </button>
+  );
 
   return (
     <BottomSheet
@@ -85,7 +137,7 @@ export function FoodSearchModal({
               value={quantity}
               onChange={(e) => setQuantity(sanitizeDecimal((e.target as HTMLInputElement).value))}
               className="ledger w-24 rounded border border-border px-2 py-1.5 text-right text-sm"
-              aria-label="Quantity"
+              aria-label="Miktar (gram)"
             />
           </div>
           <p className="text-xs text-muted-foreground">
@@ -121,27 +173,16 @@ export function FoodSearchModal({
                 "{query.trim()}" ile eşleşen yemek yok
               </div>
             ) : (
-              results.map((food) => (
-                <button
-                  key={food.name_tr}
-                  type="button"
-                  onClick={() => setSelected(food)}
-                  className="w-full text-left rounded-lg border border-border bg-background p-3 hover:bg-accent active:bg-accent transition-colors">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <h4 className="font-medium text-foreground text-sm">
-                        {food.name_tr}
-                      </h4>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        100g: {Math.round(food.kcal_per_100)} kcal · P:{" "}
-                        {Math.round(food.protein_g)}g · K:{" "}
-                        {Math.round(food.carbs_g)}g · Y:{" "}
-                        {Math.round(food.fat_g)}g
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              ))
+              <>
+                {!queryLower && frequent.length > 0 && (
+                  <>
+                    <h3 className="text-xs font-medium text-muted-foreground">Sık kullandıkların</h3>
+                    {frequent.map(renderFood)}
+                    <h3 className="pt-2 text-xs font-medium text-muted-foreground">Tüm besinler</h3>
+                  </>
+                )}
+                {results.map(renderFood)}
+              </>
             )}
           </div>
         </>

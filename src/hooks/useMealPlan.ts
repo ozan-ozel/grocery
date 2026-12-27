@@ -31,7 +31,7 @@ function strToDate(dateStr: string): Date {
   return new Date(y, m - 1, d);
 }
 
-function addDaysStr(dateStr: string, delta: number): string {
+export function addDaysStr(dateStr: string, delta: number): string {
   const dt = strToDate(dateStr);
   dt.setDate(dt.getDate() + delta);
   return dateToStr(dt);

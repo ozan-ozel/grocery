@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { runPageTransition } from "@/lib/pageTransition";
+import { playPageEnter, type NavDirection } from "@/lib/pageTransition";
 import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
@@ -565,11 +565,15 @@ function AppShell({
   const swipeTabs = useSwipeTabs(section, tab, setTab);
   // Each section keeps its own scroll position: leaving one records where it
   // was, and arriving restores it (the top on a first visit). A layout effect,
-  // so the restore lands before paint — and, inside a page transition's
-  // flushSync, before the browser's "after" snapshot.
+  // so the restore lands before the new page is painted.
   const scrollBySection = useRef<Partial<Record<Section, number>>>({});
+  const mainRef = useRef<HTMLElement>(null);
+  // Set by a bottom-nav change: the side the new page comes in from.
+  const enterFrom = useRef<NavDirection | null>(null);
   useLayoutEffect(() => {
     window.scrollTo(0, scrollBySection.current[section] ?? 0);
+    if (enterFrom.current) playPageEnter(mainRef.current, enterFrom.current);
+    enterFrom.current = null;
   }, [section]);
   // Publishes the visible-viewport/keyboard geometry as CSS variables — read by
   // the bottom sheets and by <main>'s keyboard padding below.
@@ -656,9 +660,9 @@ function AppShell({
         return;
       }
       scrollBySection.current[section] = window.scrollY;
-      const direction =
+      enterFrom.current =
         SECTION_ORDER.indexOf(next) > SECTION_ORDER.indexOf(section) ? "forward" : "back";
-      runPageTransition(direction, () => setSection(next));
+      setSection(next);
     };
     // Re-tapping the current tab is not leaving it.
     if (next === section) go();
@@ -737,7 +741,8 @@ function AppShell({
           that much extra scroll room, so a search's last results can be
           scrolled above the keyboard instead of ending underneath it. */}
       <main
-        className="pt-3 pb-[var(--kb-inset,0px)] [view-transition-name:page]"
+        ref={mainRef as never}
+        className="pt-3 pb-[var(--kb-inset,0px)]"
         onTouchStart={swipeTabs.onTouchStart as never}
         onTouchEnd={swipeTabs.onTouchEnd as never}>
         {(offline || syncStatus === "offline") && (

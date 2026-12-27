@@ -1,32 +1,20 @@
-import { flushSync } from "react-dom";
+export type NavDirection = "forward" | "back";
 
-// Runs a bottom-nav section change inside a View Transition, so the old page
-// fades and shifts out while the new one comes in from the side it lies on
-// (the CSS is the `page` group in index.css; the direction is read from
-// `data-nav-dir` on <html>). Where the API is missing (older Safari) or the
-// user asked for reduced motion, the change simply happens at once, as before.
-type ViewTransitionDoc = Document & {
-  startViewTransition?: (update: () => void) => { finished: Promise<void> };
-};
+const SHIFT = "1.25rem";
 
-export function runPageTransition(direction: "forward" | "back", update: () => void) {
-  const doc = document as ViewTransitionDoc;
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (!doc.startViewTransition || reduced) {
-    update();
-    return;
-  }
-  const root = document.documentElement;
-  root.dataset.navDir = direction;
-  // flushSync: the new page must be in the DOM before the browser takes its
-  // "after" snapshot, which happens as soon as this callback returns.
-  const transition = doc.startViewTransition(() => flushSync(update));
-  transition.finished
-    .finally(() => {
-      if (root.dataset.navDir === direction) delete root.dataset.navDir;
-    })
-    .catch(() => {
-      // A skipped transition (e.g. a second tap mid-animation) still applied
-      // the update; nothing to recover.
-    });
+// Plays after a bottom-nav section change, once the new page is in the DOM: it
+// fades in with a small shift from the side its tab lies on.
+//
+// Not a View Transition: that holds every frame while the new page renders, so
+// on a phone the nav's sliding pill froze halfway and then jumped. Here the
+// pill's own transition runs on the compositor and keeps going meanwhile.
+export function playPageEnter(page: HTMLElement | null, direction: NavDirection) {
+  if (!page?.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  page.animate(
+    [
+      { opacity: 0, transform: `translateX(${direction === "forward" ? SHIFT : `-${SHIFT}`})` },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+  );
 }

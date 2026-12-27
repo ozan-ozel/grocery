@@ -13,6 +13,8 @@ type Props = {
   // A swipe down first rests the sheet at half height (see useSwipeToDismiss).
   // For tall sheets whose content can shrink (min-h-0).
   twoStage?: boolean;
+  // Extra classes for the sheet itself, e.g. a background pattern.
+  className?: string;
   children: ComponentChildren;
 };
 
@@ -39,7 +41,7 @@ const CLOSE_MS = 200;
 // The sheet's own bottom padding (p-5).
 const PADDING_BOTTOM_PX = 20;
 
-export function BottomSheet({ title, titleId, onClose, twoStage = false, children }: Props) {
+export function BottomSheet({ title, titleId, onClose, twoStage = false, className = "", children }: Props) {
   const { sheetRef, dragY, isDragging, half } = useSwipeToDismiss(onClose, twoStage);
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -61,9 +63,8 @@ export function BottomSheet({ title, titleId, onClose, twoStage = false, childre
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // Portaled to <body>: <main> carries a view-transition-name (the page
-  // transition), which makes it its own stacking context, so a sheet rendered
-  // inside it sat under the bottom nav, cut off at the bottom.
+  // Portaled to <body>: a sheet rendered inside <main> would be positioned and
+  // stacked by it whenever it animates (the page change), under the bottom nav.
   return createPortal(
     <div
       className="fixed inset-x-0 top-0 z-50 flex items-end"
@@ -95,7 +96,7 @@ export function BottomSheet({ title, titleId, onClose, twoStage = false, childre
                 }),
               }
         }
-        className={`relative z-10 flex max-h-[calc(100%-1rem)] w-full flex-col rounded-t-2xl border border-border bg-card p-5 pt-2 starting:translate-y-full ${isDragging ? "" : "transition-transform duration-200"} ${closing ? "pointer-events-none translate-y-full ease-in" : "ease-out"}`}>
+        className={`relative z-10 flex max-h-[calc(100%-1rem)] w-full flex-col rounded-t-2xl border border-border bg-card p-5 pt-2 starting:translate-y-full ${isDragging ? "" : "transition-transform duration-200"} ${closing ? "pointer-events-none translate-y-full ease-in" : "ease-out"} ${className}`}>
         <SheetDragHandle />
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <h2 id={titleId} className="text-lg font-semibold text-foreground">

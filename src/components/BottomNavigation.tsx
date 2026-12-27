@@ -19,8 +19,7 @@ export function BottomNavigation({ activeTab, onTabChange }: Props) {
       { id: "settings", label: "Ayarlar", icon: Settings },
     ];
   // The tab the pill shows. It moves on the press itself, before the page
-  // change starts: the page transition renders the new page synchronously,
-  // which used to hold the pill still until that render finished. It falls
+  // change starts, so the new page's render cannot hold it back. It falls
   // back to activeTab when the change lands, or when it never does (the
   // unsaved-changes guard keeps the user on the page).
   const [pressed, setPressed] = useState<NavTab | null>(null);
@@ -50,10 +49,9 @@ export function BottomNavigation({ activeTab, onTabChange }: Props) {
 
   return (
     <>
-      {/* Bottom Navigation Bar. Its own view-transition-name keeps it out of
-          the page transition (index.css), so it stays put while the page
-          changes and only the pill below moves. */}
-      <nav className="fixed bottom-0 left-0 right-0 border-t border-border bg-card shadow-lg [view-transition-name:bottom-nav]">
+      {/* Bottom Navigation Bar: stays put while the page changes; only the
+          pill below moves. */}
+      <nav className="fixed bottom-0 left-0 right-0 border-t border-border bg-card shadow-lg">
         <div className="relative grid grid-cols-5 gap-1 px-2 py-2">
           {/* One pill for the whole bar that slides to the active tab, rather
               than each tab switching its own background on and off. Width is
@@ -62,7 +60,7 @@ export function BottomNavigation({ activeTab, onTabChange }: Props) {
           <span
             aria-hidden="true"
             data-active="true"
-            className="sp-trigger pointer-events-none absolute top-2 bottom-2 left-2 w-[calc((100%-2rem)/5)] rounded-lg bg-signal/10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="sp-trigger pointer-events-none absolute top-2 bottom-2 left-2 w-[calc((100%-2rem)/5)] rounded-lg bg-signal/10 will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{ transform: `translateX(calc(${activeIndex} * (100% + 0.25rem)))` }}
           />
           {tabs.map(({ id, label, icon: Icon }) => (

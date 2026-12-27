@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { PenStroke } from "@/components/PenMark";
 import { WorkoutItemMenu } from "@/components/WorkoutItemMenu";
 import { WorkoutMoveForm } from "@/components/WorkoutMoveForm";
 import { WorkoutNameForm } from "@/components/WorkoutNameForm";
@@ -213,7 +214,8 @@ export function WorkoutBoardSheet({
         key={day.id}
         data-day={day.id}
         aria-label={day.name}
-        className={`flex max-h-full flex-col self-start rounded-lg border border-border p-2 ${listClass(wideId === day.id)}`}>
+        className={`flex max-h-full flex-col self-start rounded-lg border border-border bg-card p-2 ${listClass(wideId === day.id)}`}>
+        <PenStroke index={index} />
         <div className="flex shrink-0 items-center gap-1 pl-1">
           <h3 className="min-w-0 flex-1 break-words text-sm font-semibold text-foreground">
             {day.name}
@@ -295,7 +297,7 @@ export function WorkoutBoardSheet({
   }
 
   return (
-    <BottomSheet title="Antrenman defteri" titleId="workout-board-title" twoStage onClose={onClose}>
+    <BottomSheet title="Antrenman defteri" titleId="workout-board-title" twoStage className="graph-paper" onClose={onClose}>
       <div className="flex h-[70vh] min-h-0 flex-col gap-3">
         <WorkoutStatus state={state} store={store} />
         <div
@@ -304,7 +306,7 @@ export function WorkoutBoardSheet({
           {days.map(renderDay)}
           <div data-day="day" className={`self-start ${listClass(wideId === "day")}`}>
             {adding === "day" ? (
-              <div className="rounded-lg border border-border p-2">
+              <div className="rounded-lg border border-border bg-card p-2">
                 <WorkoutNameForm
                   label="Gün adı"
                   maxLength={WORKOUT_LIMITS.dayNameMax}
@@ -323,7 +325,7 @@ export function WorkoutBoardSheet({
               <Button
                 type="button"
                 variant="outline"
-                className="w-full justify-start border-dashed"
+                className="w-full justify-start border-dashed bg-card"
                 onClick={() => openAdd("day")}>
                 <Plus /> Liste
               </Button>

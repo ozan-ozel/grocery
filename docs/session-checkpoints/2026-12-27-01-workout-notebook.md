@@ -60,3 +60,14 @@ Deployed 2026-12-27 (merge `93248f1`). Not checked: a real phone (soft keyboard,
   offered back in a reopened tab; "Yedim" survives a reload; a session whose stored expiry was set to the past is
   refreshed on the next open.
 - Not checked: a real phone (soft keyboard, iOS Safari).
+
+## Follow-up: look, splash and split (same day, `feature/frequent-foods`)
+
+- Owner picked from four drawn options: squared paper, an icon, and day colours as pencil scribbles; the closed card uses
+  three-letter day names so the moves line up.
+- Boot splash: the logo, name and bar are back at the owner's request. The earlier jump came from a second logo taking the
+  place of Android's own; now the content fades in on the same white. In a production build the splash never moved and
+  its opacity never dropped.
+- `PersonalPlanView.tsx` split into six components. The closed, open and editing pages rendered the same markup before
+  and after; saving, excluding a food and source jumps were exercised.
+- Not checked: a real phone.
