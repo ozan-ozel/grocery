@@ -8,15 +8,15 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-The training notebook and its follow-up (set entry on the board, narrow lists, two-stage sheet) are deployed.
-Checks on a real phone remain.
+The training notebook, its new look, frequent foods and the calmer boot splash are deployed. Next: warn about foods
+marked "Alerji" in the Meal Plan's food list (open item 12). Checks on a real phone remain.
 
 ## Current State
 
-- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `9516b2d` (merge of
-  `feature/workout-set-entry`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
+- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `5eec7b4` (merge of
+  `feature/frequent-foods`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
-- **Built 2026-12-27 on `feature/frequent-foods`, not deployed:** "Sık kullandıkların" at the top of the Meal Plan's
+- **Shipped and deployed 2026-12-27 — frequent foods and polish:** "Sık kullandıkların" at the top of the Meal Plan's
   "Ürünler" sheet, with the last amount filled in; the closed notebook card lists its days with three-letter move
   names; bottom-nav changes no longer use a View Transition, which froze the sliding pill for 170-240 ms (measured at
   6x CPU slowdown; gone after). The notebook has squared paper, a pencil scribble in each day's colour, and a closed
