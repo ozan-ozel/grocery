@@ -14,11 +14,10 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (2026-12-27):** before this merge, `master` = `origin/master` = `9a2ff1a` (merge of `feature/update-badge`:
-  one update check at launch and an Ayarlar badge while a new version waits). Last known production commit:
-  `334de20`. Branch `feature/workout-notebook` (this commit) holds the training notebook and the secret-free
-  `agent-login`. Uncommitted: the usual `.serena/project.yml`.
-- **Built 2026-12-27, not deployed — training notebook ("Antrenman defteri"):** training days, moves and dated sets
+- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `93248f1` (merge of
+  `feature/workout-notebook`: the training notebook and the secret-free, local-only `agent-login`). Production runs
+  `93248f1` (stamp `93248f1-dirty`, `/api/keep-alive`), which also carries the update badge (`9a2ff1a`). Uncommitted: the usual `.serena/project.yml`.
+- **Shipped and deployed 2026-12-27 — training notebook ("Antrenman defteri"):** training days, moves and dated sets
   on Kişisel Plan, with an unsent-writes queue. `supabase/35-workout-notebook.sql` **applied to Supabase
   2026-12-27** (tables, RLS, indexes verified); local QATEST at phone width **passed**
   2026-12-27. What it does: [`architecture.md`](architecture.md) § Personal meal planning → Training notebook; record:
@@ -106,9 +105,9 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Next Step
 
-Training notebook: deploy (owner).
+On a phone, try the training notebook (soft keyboard, iOS Safari, dark theme, plan 2): none of these was checked.
 
-Then, on a phone, switch bottom-nav tabs: the page slides in from the new tab's side, the pill lands exactly on each
+Then switch bottom-nav tabs: the page slides in from the new tab's side, the pill lands exactly on each
 tab, and scroll positions come back. Also check a plan-2 Kaydet that changes goal and weight together, then reload: both must stay (the
 conditional plan-2 sync was not exercised live). Open item 1 can be tested on a phone any time.
 
