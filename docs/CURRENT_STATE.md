@@ -14,9 +14,10 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `93248f1` (merge of
+- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `5b3dbba`, docs only since `93248f1` (merge of
   `feature/workout-notebook`: the training notebook and the secret-free, local-only `agent-login`). Production runs
-  `93248f1` (stamp `93248f1-dirty`, `/api/keep-alive`), which also carries the update badge (`9a2ff1a`). Uncommitted: the usual `.serena/project.yml`.
+  `93248f1` (stamp `93248f1-dirty`, `/api/keep-alive`), which also carries the update badge (`9a2ff1a`). Serena was
+  removed from the repo on 2026-12-27; `.serena/` stays gitignored.
 - **Shipped and deployed 2026-12-27 — training notebook ("Antrenman defteri"):** training days, moves and dated sets
   on Kişisel Plan, with an unsent-writes queue. `supabase/35-workout-notebook.sql` **applied to Supabase
   2026-12-27** (tables, RLS, indexes verified); local QATEST at phone width **passed**
