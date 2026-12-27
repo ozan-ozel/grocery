@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-27
 **Branch:** `feature/workout-notebook`
-**Status:** built on the branch, uncommitted; migration 35 applied live 2026-12-27; not deployed
+**Status:** merged and deployed 2026-12-27 (`93248f1`); migration 35 applied live; follow-up on
+`feature/workout-set-entry` (last section)
 
 ## Current Objective
 
@@ -46,3 +47,16 @@ Deployed 2026-12-27 (merge `93248f1`). Not checked: a real phone (soft keyboard,
   `*@local.dev` accounts, only loopback requests, and never a deployment; `scripts/agent-mint.mjs` was removed.
   Forged ngrok-style requests, a LAN address, real email domains and cross-site requests all got a 404; a real ngrok
   tunnel was not opened. The refusal on a deployment is by code only, not exercised.
+
+## Follow-up: set entry on the board (same day, `feature/workout-set-entry`)
+
+- Owner feedback from a phone: the board gave no visible way to enter a set, the lists were too wide, and the sheet
+  closed too easily. Now: "+ Set" on every card, a first set in "+ Hareket", narrow lists, a two-stage sheet.
+- Fixed on the way: labels in sheets pointed at fields on the page behind (`useId` in portals); native scrollbars and
+  the date icon stayed light in the dark theme (`color-scheme`).
+- Checked at 390 px on local dev with simulated touch: both stages, the flick and the long drag; reps and time moves
+  with a first set; dark theme; plan 2's own notebook, emptied with the plan.
+- Also checked, older open items: a plan-2 goal and weight saved together survive a reload; an unsaved plan edit is
+  offered back in a reopened tab; "Yedim" survives a reload; a session whose stored expiry was set to the past is
+  refreshed on the next open.
+- Not checked: a real phone (soft keyboard, iOS Safari).

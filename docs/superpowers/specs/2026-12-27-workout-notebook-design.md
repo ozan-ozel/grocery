@@ -56,6 +56,12 @@ Empty state: "Henüz antrenman günü yok" and a "Gün ekle" button. The whole c
  [+ Hareket]    [+ Hareket]
 ```
 
+**Set entry on the board (owner feedback, 2026-12-27, after the first release).** Every card has its own "+ Set",
+which opens the set form inside the card, and "+ Hareket" also asks for today's first set (it may stay empty). Lists
+are narrow, so two days fit side by side on a phone; the list with an open form or menu widens. The board sheet
+closes in two stages: a swipe down rests it at about half the screen, a second one closes it, and one long drag to
+the bottom closes it at once.
+
 A list header has rename / delete (delete asks a second tap, like weight entries' "Sil"). A card shows its name
 and its latest session in one line ("son: 3×15", "son: 4×12 @60kg", "son: 3 × 45 sn").
 

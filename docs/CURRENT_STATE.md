@@ -8,16 +8,18 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-The weight log ("Kilo takibi") with its polish, the folded evening ideas and smoother bottom-nav switches are
-deployed; phone checks of the latest UI changes remain.
-The owner's signed-in phone check of earlier features (open item 1) is still pending.
+The training notebook is deployed; its follow-up (set entry on the board, narrow lists, two-stage sheet) is built
+and checked locally, not deployed. Checks on a real phone remain.
 
 ## Current State
 
-- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `5b3dbba`, docs only since `93248f1` (merge of
+- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `d78dcde`, docs and the Serena removal only since `93248f1` (merge of
   `feature/workout-notebook`: the training notebook and the secret-free, local-only `agent-login`). Production runs
   `93248f1` (stamp `93248f1-dirty`, `/api/keep-alive`), which also carries the update badge (`9a2ff1a`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
+- **Built 2026-12-27 on `feature/workout-set-entry`, not deployed:** "+ Set" on every card, a first set in
+  "+ Hareket", narrow lists, a board sheet that closes in two stages, sheet labels tied to their own fields, dark
+  native scrollbars. No migration. Checked at phone width with simulated touch.
 - **Shipped and deployed 2026-12-27 — training notebook ("Antrenman defteri"):** training days, moves and dated sets
   on Kişisel Plan, with an unsent-writes queue. `supabase/35-workout-notebook.sql` **applied to Supabase
   2026-12-27** (tables, RLS, indexes verified); local QATEST at phone width **passed**
@@ -55,7 +57,7 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
   violations; an offline reload opens the app's own "Bağlantı yok" screen (signed out, desktop Chromium).
 - **Update bar checked 2026-12-24** on a local production build in Chromium: "Sonra" hides it, "Yenile" reloads
   into the new version, and closing every tab without "Yenile" also activates the new version on the next open.
-- **QA environment:** nothing running; the 2026-12-25 local session was stopped with `agent-session down` and
+- **QA environment:** nothing running; the 2026-12-27 local session was stopped with `agent-session down` and
   `.vercelignore` is restored (deploy-safe).
 - **Worktree: one exists** — `D:/CodeSpace/grocery.worktrees/simple-test-setup` on `agents/simple-test-setup`
   (`e999c02`), despite the no-worktrees rule. Not created by these sessions; left for the owner to remove.
@@ -68,12 +70,12 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Open items
 
-1. **Untested with a signed-in session (deployed):** an unsaved Kişisel Plan edit surviving an app close, the
-   scope answer reaching a second device, and "Yedim" on a meal slot (126 past entries were backfilled as eaten).
+1. **Untested with a signed-in session (deployed):** the scope answer reaching a second device. (Draft restore after
+   a closed tab and "Yedim" on a meal slot passed locally 2026-12-27.)
    The Kişisel Plan back guard was checked only with Chrome's back button, not a phone's hardware button.
-2. **Session refresh deployed 2026-12-14, not yet seen live.** The server refreshes an expired access token
-   (`withSessionCookies` in `lib/auth.ts`) and `src/lib/apiFetch.ts` retries once after a 401. Confirm by staying
-   signed in past the 1-hour token expiry; also check sign-out and account deletion.
+2. **Session refresh: checked locally 2026-12-27, not on production.** With the stored expiry set to the past, the
+   next open refreshed the session (`withSessionCookies` in `lib/auth.ts`) with no 401. A real 1-hour wait, sign-out
+   and account deletion remain unchecked.
 3. **Multi-item voice entry (deployed 2026-12-21) not tried with real phone dictation.** "artı" / "+" / comma split
    the "Ürün ekle" line (`src/lib/entryParser.ts`). Check how Android and iPhone actually write "artı".
 4. **PWA on real phones:** Add to Home Screen, Google sign-in inside the installed iPhone app, and an offline edit
@@ -106,11 +108,11 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Next Step
 
-On a phone, try the training notebook (soft keyboard, iOS Safari, dark theme, plan 2): none of these was checked.
+Merge and deploy `feature/workout-set-entry`, then try the notebook on a phone (soft keyboard, iOS Safari, the
+two-stage swipe): only a simulated phone was used.
 
 Then switch bottom-nav tabs: the page slides in from the new tab's side, the pill lands exactly on each
-tab, and scroll positions come back. Also check a plan-2 Kaydet that changes goal and weight together, then reload: both must stay (the
-conditional plan-2 sync was not exercised live). Open item 1 can be tested on a phone any time.
+tab, and scroll positions come back.
 
 ## Constraints and decisions that affect continuation
 
