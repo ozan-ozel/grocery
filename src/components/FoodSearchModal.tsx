@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { Search, TriangleAlert } from "lucide-react";
 import type { Nutrition } from "@/lib/nutrition";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 import {
+  allergyWarning,
   hasHardAllergenClassExclusion,
   hasHardExclusion,
+  unknownAllergyClasses,
   type AllergenClassExclusion,
   type FoodExclusion,
 } from "@/lib/foodExclusions";
@@ -16,7 +18,8 @@ type Props = {
   foods: Nutrition[];
   // Best first; shown above the rest, with the last amount filled in.
   frequentFoods: FrequentFood[];
-  // Kept out of the frequent section, which is a suggestion.
+  // Kept out of the frequent section, which is a suggestion. Everywhere else a
+  // food marked as an allergy stays listed, with a warning, and asks before adding.
   exclusions: FoodExclusion[];
   allergenExclusions: AllergenClassExclusion[];
   isOpen: boolean;
@@ -37,6 +40,12 @@ export function FoodSearchModal({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Nutrition | null>(null);
   const [quantity, setQuantity] = useState("100");
+  // Ekle on a food with an allergy warning asks once more first.
+  const [confirming, setConfirming] = useState(false);
+  const warningFor = (food: Nutrition) => allergyWarning(exclusions, allergenExclusions, food);
+  const selectedWarning = selected && warningFor(selected);
+  const selectedUnknown = selected && unknownAllergyClasses(allergenExclusions, selected);
+  const hasAllergy = [...exclusions, ...allergenExclusions].some(e => e.reason === "allergy");
 
   const queryLower = query.trim().toLocaleLowerCase("tr-TR");
   const activeFoods = foods.filter(food => food.is_active !== false);
@@ -59,6 +68,10 @@ export function FoodSearchModal({
   function handleSelect(food: Nutrition) {
     const quantityG = parseDecimal(quantity);
     if (!Number.isFinite(quantityG) || quantityG <= 0) return;
+    if (!confirming && warningFor(food)) {
+      setConfirming(true);
+      return;
+    }
     onSelect(food, quantityG);
     resetModal();
   }
@@ -66,39 +79,45 @@ export function FoodSearchModal({
   function pick(food: Nutrition) {
     const last = lastQuantity.get(food.name_tr);
     setQuantity(last === undefined ? "100" : String(last).replace(".", ","));
+    setConfirming(false);
     setSelected(food);
   }
 
   function resetModal() {
     setQuery("");
     setSelected(null);
+    setConfirming(false);
     setQuantity("100");
     onClose();
   }
 
   if (!isOpen) return null;
 
-  const renderFood = (food: Nutrition) => (
-    <button
-      key={food.name_tr}
-      type="button"
-      onClick={() => pick(food)}
-      className="w-full text-left rounded-lg border border-border bg-background p-3 hover:bg-accent active:bg-accent transition-colors">
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
-          <h4 className="font-medium text-foreground text-sm">
-            {food.name_tr}
-          </h4>
-          <p className="text-xs text-muted-foreground mt-1">
-            100g: {Math.round(food.kcal_per_100)} kcal · P:{" "}
-            {Math.round(food.protein_g)}g · K:{" "}
-            {Math.round(food.carbs_g)}g · Y:{" "}
-            {Math.round(food.fat_g)}g
-          </p>
+  const renderFood = (food: Nutrition) => {
+    const warning = warningFor(food);
+    return (
+      <button
+        key={food.name_tr}
+        type="button"
+        onClick={() => pick(food)}
+        className="w-full text-left rounded-lg border border-border bg-background p-3 hover:bg-accent active:bg-accent transition-colors">
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            <h4 className="font-medium text-foreground text-sm">
+              {food.name_tr}
+            </h4>
+            <p className="text-xs text-muted-foreground mt-1">
+              100g: {Math.round(food.kcal_per_100)} kcal · P:{" "}
+              {Math.round(food.protein_g)}g · K:{" "}
+              {Math.round(food.carbs_g)}g · Y:{" "}
+              {Math.round(food.fat_g)}g
+            </p>
+            {warning && <AllergyNote text={warning} />}
+          </div>
         </div>
-      </div>
-    </button>
-  );
+      </button>
+    );
+  };
 
   return (
     <BottomSheet
@@ -145,23 +164,57 @@ export function FoodSearchModal({
             {Math.round(selected.carbs_g * (parseDecimal(quantity) / 100))}g · Y:{" "}
             {Math.round(selected.fat_g * (parseDecimal(quantity) / 100))}g
           </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => handleSelect(selected)}
-              className="flex-1 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground hover:bg-primary/90 active:bg-primary/90">
-              Ekle
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelected(null)}
-              className="flex-1 rounded-lg border border-border px-3 py-2 font-medium text-foreground hover:bg-accent active:bg-accent">
-              Geri
-            </button>
-          </div>
+          {selectedWarning && <AllergyNote text={selectedWarning} />}
+          {selectedUnknown && (
+            <p className="text-xs text-muted-foreground">
+              Bu besinde şunların olup olmadığını bilmiyoruz: {selectedUnknown}. Etiketi kontrol et.
+            </p>
+          )}
+          {confirming ? (
+            <div key="confirm" role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+              <p className="text-sm text-foreground">
+                {selected.name_tr} için alerji uyarısı var. Yine de eklensin mi?
+              </p>
+              {/* Vazgeç sits where Ekle was, so a double tap cannot confirm. */}
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirming(false)}
+                  className="flex-1 rounded-lg border border-border bg-card px-3 py-2 font-medium text-foreground hover:bg-accent active:bg-accent">
+                  Vazgeç
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelect(selected)}
+                  className="flex-1 rounded-lg bg-destructive px-3 py-2 font-medium text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/90">
+                  Yine de ekle
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div key="actions" className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => handleSelect(selected)}
+                className="flex-1 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground hover:bg-primary/90 active:bg-primary/90">
+                Ekle
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="flex-1 rounded-lg border border-border px-3 py-2 font-medium text-foreground hover:bg-accent active:bg-accent">
+                Geri
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <>
+          {hasAllergy && (
+            <p className="mb-3 shrink-0 text-xs text-muted-foreground">
+              Uyarı olmaması besinin güvenli olduğu anlamına gelmez. Alerjin için etiketi kontrol et.
+            </p>
+          )}
           {/* Food List */}
           {/* min-h-0 + overscroll-contain: the list — not the search field —
               is what gives when the keyboard shrinks the sheet, and a
@@ -188,5 +241,16 @@ export function FoodSearchModal({
         </>
       )}
     </BottomSheet>
+  );
+}
+
+// Words and an icon, not colour alone; being plain text, a screen reader reads
+// it as part of the food's button.
+function AllergyNote({ text }: { text: string }) {
+  return (
+    <p className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-destructive">
+      <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+      {text}
+    </p>
   );
 }

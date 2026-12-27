@@ -108,6 +108,7 @@ export function migrateLegacyExclusions(ids: string[]): FoodExclusion[] {
 // already chose as non-hard.
 
 import {
+  ALLERGEN_CLASS_LABEL_TR,
   allergenClassStatusForFood,
   type AllergenClassId,
 } from "./allergenClasses";
@@ -161,4 +162,42 @@ export function hasSoftAllergenClassConstraint(
   return exclusions
     .filter(e => tierOf(e.reason) === "soft")
     .some(e => allergenClassStatusForFood(food, e.allergenClass) === "present");
+}
+
+// The warning shown beside a food in a list that shows every food, or null.
+// Covers the "Alerjim var" reason only: the food itself, or a group it is known
+// to contain. null never means safe: the person may not have marked it, or its
+// group may be UNKNOWN (see unknownAllergyClasses).
+export function allergyWarning(
+  exclusions: FoodExclusion[],
+  allergenExclusions: AllergenClassExclusion[],
+  food: Exclude<FoodIdentityLike, string> & AllergenAwareFood,
+): string | null {
+  if (exclusions.some(e => e.reason === "allergy" && matchesFoodIdentity(e.foodId, food)))
+    return "Alerji: bu besine alerjin olduğunu işaretledin.";
+  const present = allergyClasses(allergenExclusions, food, "present");
+  return present ? `Alerji: alerjin olan bir grupta (${present}).` : null;
+}
+
+// The allergy groups this food was never checked for, as a label list, or "".
+// Most of the catalog is unmapped, so a warning on each such food would bury the
+// real ones: lists say it once, and the picked food says it again.
+export function unknownAllergyClasses(
+  allergenExclusions: AllergenClassExclusion[],
+  food: AllergenAwareFood,
+): string {
+  return allergyClasses(allergenExclusions, food, "unknown");
+}
+
+function allergyClasses(
+  allergenExclusions: AllergenClassExclusion[],
+  food: AllergenAwareFood,
+  status: "present" | "unknown",
+): string {
+  return allergenExclusions
+    .filter(
+      e => e.reason === "allergy" && allergenClassStatusForFood(food, e.allergenClass) === status,
+    )
+    .map(e => ALLERGEN_CLASS_LABEL_TR[e.allergenClass])
+    .join(", ");
 }

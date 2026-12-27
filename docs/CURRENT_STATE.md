@@ -8,14 +8,18 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-The training notebook, its new look, frequent foods and the calmer boot splash are deployed. Next: warn about foods
-marked "Alerji" in the Meal Plan's food list (open item 12). Checks on a real phone remain.
+The training notebook, its new look, frequent foods and the calmer boot splash are deployed. Allergy
+warnings in the Meal Plan's food list are built, not deployed. Checks on a real phone remain.
 
 ## Current State
 
 - **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `5eec7b4` (merge of
   `feature/frequent-foods`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
+- **Built 2026-12-27 on `feature/allergy-warnings-ui`, not deployed:** foods marked "Alerjim var" (or known to be in such
+  a group) carry a written warning in the "Ürünler" list and search, and adding one asks once more. Foods whose group is
+  unknown (most of the catalog) are not flagged one by one; a note on the list says no warning does not mean safe.
+  No migration. Checked locally at phone width, light and dark.
 - **Shipped and deployed 2026-12-27 — frequent foods and polish:** "Sık kullandıkların" at the top of the Meal Plan's
   "Ürünler" sheet, with the last amount filled in; the closed notebook card lists its days with three-letter move
   names; bottom-nav changes no longer use a View Transition, which froze the sliding pill for 170-240 ms (measured at
@@ -112,8 +116,8 @@ marked "Alerji" in the Meal Plan's food list (open item 12). Checks on a real ph
     found "1,335" printing as "1,33" — fixed with the DEC-047 fluid line, merged (`3a499c0`) and deployed
     2026-12-26. Nothing open here.
 
-12. **The Meal Plan's "Ürünler" list does not mark excluded foods.** A food marked "Alerji" on Kişisel Plan still appears
-    under "Tüm besinler" and in search, with no warning (seen 2026-12-27); `MealFoodPicker` hides such foods.
+12. **Allergy warnings cover the "Alerjim var" reason only.** "Emin değilim" and old entries with no reason carry no
+    warning in the Meal Plan's "Ürünler" list, though `MealFoodPicker` hides such foods. Owner's call.
 
 ## Next Step
 

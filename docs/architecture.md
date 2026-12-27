@@ -671,6 +671,11 @@ suggestion creates its entries already eaten. `MacroSummaryCard` ("GÜNÜN MAKRO
 eaten totals and shows the rest as "N plan" on each tile's own last line; the per-slot headers and the remaining budget behind the
 evening suggestions still count the whole plan (`useMealPlan.eatenNutrition(eaten)` vs `dailyNutrition()`).
 
+**Allergy warnings.** The "Ürünler" sheet lists every food, excluded ones too. `allergyWarning` (`src/lib/foodExclusions.ts`)
+marks a food excluded as `allergy`, or `present` in a class excluded as `allergy`, in words, and Ekle then asks once more.
+A class status of UNKNOWN is said once above the list and again on the picked food, never as a warning per food: most of
+the catalog is unmapped, so that would bury the real ones. No warning is never presented as safe.
+
 **Frequent foods.** The "Ürünler" sheet (`FoodSearchModal`) opens with up to eight foods the household picked one by
 one in the last 30 days, recent and often first, each with its last amount filled in (`src/hooks/useFrequentFoods.ts`).
 It is derived from `meal_entries` (no table or key of its own); entries that came with a meal or a batch do not count,
