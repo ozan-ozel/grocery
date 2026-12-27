@@ -594,7 +594,7 @@ function matchesHead(word: string, key: string): boolean {
  * Groups arbitrary rows (nutrition catalog entries, in practice) into the
  * built-in taxonomy by running each row's display name through categorize().
  * Used to browse the nutrition catalog by aisle instead of one flat
- * alphabetical table — see NutritionAllFoodsBrowser and PersonalPlanView's
+ * alphabetical table — see NutritionAllFoodsBrowser and PlanExclusions'
  * "Önerilmesin" search.
  */
 export function groupByCategory<T>(

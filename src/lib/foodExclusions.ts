@@ -39,7 +39,7 @@ export function tierOf(reason: ExclusionReason): ExclusionTier {
 
 // A FoodExclusion.foodId entry is a legacy display-name string for every
 // row created before the Canonical Food Identity work, and the resolved
-// opaque food_id for anything created after it (PersonalPlanView now stores
+// opaque food_id for anything created after it (PlanExclusions now stores
 // f.food_id ?? f.name_tr) — the field was never renamed to avoid disturbing
 // the already-tested, already-persisted exclusion system. Accepting either
 // a bare name string (old call sites, and every existing test) or a
