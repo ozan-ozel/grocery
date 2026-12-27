@@ -354,17 +354,3 @@ then seed Supabase with `scripts/upload-nutrition.ts` as above.
 | `-EarlyRestore` behaves unexpectedly | Unverified feature (§5) | Use the default mode |
 
 If a step seems to need a secret value, stop and ask the developer to do it themselves — never work around it.
-
-## 10. Optional tooling: Serena
-
-[Serena](https://github.com/oraios/serena) is an optional semantic-code MCP server. Claude Code picks it up
-automatically from `.mcp.json`; other MCP-capable clients can point at it themselves. It's optional — the repo is
-fully usable without it — but it gives faster and more accurate symbol-level edits than plain grep/read.
-Requirements: [`uvx`](https://docs.astral.sh/uv/) on your `PATH`; the first run of `uvx --from
-git+https://github.com/oraios/serena serena ...` fetches Serena into the uv cache.
-
-- `.mcp.json` — MCP server registration, uses `"."` for the project path so it works from any checkout location.
-- `.serena/project.yml` — checked-in project config (language server: typescript, etc.).
-- `.serena/cache/`, `.serena/memories/`, `.serena/project.local.yml` — per-developer state, gitignored.
-
-If you don't want it running, delete or gitignore `.mcp.json` locally.

@@ -16,11 +16,8 @@ dist
 # Subagent-driven-development scratch workspace (ledgers, task briefs/reports)
 .superpowers
 
-# Serena (optional MCP server). project.yml is checked in; everything else is
-# per-developer state (cached indexes, personal memories, local overrides).
-.serena/cache/
-.serena/memories/
-.serena/project.local.yml
+# Left behind by a local Serena (removed from this repo 2026-12-27).
+.serena/
 .vercel
 .env*
 

@@ -297,10 +297,3 @@ Driving the app in a browser is allowed only through the agent-session flow; the
   findings, then `browser_close` + `agent-session down`. Use when the user wants a change checked live rather than
   by code review alone. Full procedure: [docs/operations.md](docs/operations.md) § Agent sessions and browser QA
   → `QATEST` — live browser verification shorthand.
-
-## Serena (optional MCP server)
-
-[Serena](https://github.com/oraios/serena) is an optional semantic-code MCP server, picked up automatically from
-`.mcp.json`; it gives faster symbol-level edits than plain grep/read but the repo is fully usable without it.
-Setup and file layout: [docs/operations.md](docs/operations.md) § Optional tooling. Delete or gitignore
-`.mcp.json` locally to disable it.
