@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { runPageTransition } from "@/lib/pageTransition";
 import { CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,12 +10,14 @@ import { LoginGate } from "@/components/LoginGate";
 import { BootSplash } from "@/components/BrandMark";
 import { LoadingBlock } from "@/components/LoadingBlock";
 import { WeightLogSkeleton } from "@/components/WeightLogSkeleton";
+import { WorkoutNotebookSkeleton } from "@/components/WorkoutNotebookSkeleton";
 import { MealPlanSkeleton } from "@/components/MealPlanSkeleton";
 import { BottomNavigation, type NavTab } from "@/components/BottomNavigation";
 import { buildCatalog, readNutritionScopeFromUrl } from "@/lib/store";
 import { createListActions } from "@/lib/listActions";
 import { useUiPrefs, type Tab, type Section } from "@/hooks/useUiPrefs";
 import { guardedLeave } from "@/lib/leaveGuard";
+import { startWorkoutSync } from "@/lib/workoutStore";
 import { useTenants } from "@/hooks/useTenants";
 import { useListSync } from "@/hooks/useListSync";
 import { useRollover } from "@/hooks/useRollover";
@@ -236,6 +238,8 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
       //  - "Kilo takibi": its h2, WeightLogSkeleton (shared with the card's
       //    own loading state) and the h-8 "Bugünkü kilonu gir" button. A
       //    signed-in user always has it; an empty log is shorter.
+      //  - "Antrenman defteri": its h2 and WorkoutNotebookSkeleton (shared
+      //    with the card's own loading state).
       //  - "Önerilmesin" / "Alerjen grubu hariç tut": both
       //    DropdownChevronButton disclosures, both collapsed by default —
       //    each is just its own rounded-lg border p-3 header bar.
@@ -293,6 +297,11 @@ function SectionSuspenseFallback({ section }: { section: Section }) {
             <h2 className="text-sm font-semibold">Kilo takibi</h2>
             <WeightLogSkeleton />
             <LoadingBlock className="mt-3 h-8 w-full rounded-md" />
+          </section>
+
+          <section className="rounded-lg border border-border p-3">
+            <h2 className="text-sm font-semibold">Antrenman defteri</h2>
+            <WorkoutNotebookSkeleton />
           </section>
 
           <section className="rounded-lg border border-border p-3">
@@ -597,6 +606,11 @@ function AppShell({
 
   const { itemCategories, rememberCategory } =
     useItemCategories(activeTenantId);
+
+  // Offline the identity is only remembered, so unsent sets wait for the check.
+  useEffect(() => {
+    if (currentUserId && !offline) return startWorkoutSync(currentUserId);
+  }, [currentUserId, offline]);
 
   const personalization = useMealPersonalization(currentUserId);
   const scopeAttestation = useScopeAttestation(currentUserId);

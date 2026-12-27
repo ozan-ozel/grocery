@@ -265,7 +265,8 @@ limit. Three things keep it there: (1) `.vercelignore` excludes `api/agent-login
 dispatched by an `_action` query param that `vercel.json`'s rewrites inject; (3) saved meals have no function of
 their own: `/api/saved-meals` is a `vercel.json` rewrite onto `api/personal-plan.ts` (`?_resource=saved-meals`);
 (4) `/api/keep-alive` is a rewrite onto `api/nutrition.ts` (`?_resource=keep-alive`);
-(5) `/api/weight-entries` is a rewrite onto `api/personal-plan.ts` (`?_resource=weight-entries`).
+(5) `/api/weight-entries` is a rewrite onto `api/personal-plan.ts` (`?_resource=weight-entries`);
+(6) `/api/workouts` is a rewrite onto `api/personal-plan.ts` (`?_resource=workouts`).
 
 **Supabase keep-alive.** A Free Supabase project is paused after a week with too little database activity, so
 `vercel.json` `crons` calls `/api/keep-alive` three times a day (03, 11, 19 UTC; Hobby allows one run per day per
@@ -282,6 +283,9 @@ inventory is in [architecture.md](architecture.md) § API surface.
 **Apply `supabase/33-weight-entries.sql` in Supabase before deploying the weight-log code:** the profile `PUT` reads
 `weight_entries`, so until the table exists **every profile save returns 502** (and the weight log itself fails).
 The same applies to a local `vercel dev` against that database. The migration is idempotent.
+
+**Apply `supabase/35-workout-notebook.sql` before deploying the training-notebook code:** without its tables the
+notebook does not load and "Bu planı sil" fails (it empties plan 2's notebook first). Profile saves are not affected.
 
 **Pre-deploy checklist:** `.vercelignore` in its normal state per §4; the developer, not Claude, runs the deploy.
 

@@ -13,6 +13,12 @@ Krause 16e does (1.1 + daily + sport increments, Tables 2.3/2.4 and Appendix 10;
 carb timing and fluid (DEC-031–035, DEC-046–049, DEC-057) and DEC-093's classification. Design:
 [`../superpowers/specs/2026-12-26-sport-activity-energy-design.md`](../superpowers/specs/2026-12-26-sport-activity-energy-design.md).
 
+**Training notebook (2026-12-27, built on `feature/workout-notebook`, not shipped):** the owner lifted "Per-session
+logging" from *Out of scope* for "Antrenman defteri", a record of moves, sets, weights and durations per training
+day on Kişisel Plan. It implements no DEC and feeds nothing into energy, PAL or macros; the typical week above stays
+the only activity input. Design:
+[`../superpowers/specs/2026-12-27-workout-notebook-design.md`](../superpowers/specs/2026-12-27-workout-notebook-design.md).
+
 So this section has the same shape as body composition. **Build the capture surface and the whole
 domain unblocks.** Do not build the interpretation on top of it yet.
 
@@ -70,5 +76,6 @@ above, so it is a low-cost addition once the registry exists.
 - `DEC-094`, competition and event-date windows. Needs a disclosed event date.
 - `DEC-095`, relative energy deficiency and overtraining detection. It is a safety decision resting on
   a contested threshold, and it stays out until that is ratified.
-- Per-session logging. The MVP captures a typical week, not a training diary.
+- Per-session logging **as an energy or macro input**. The energy side captures a typical week; the training
+  notebook (see the status above) is a separate record that nothing reads.
 - Wearable or device import, which is a separate open question.

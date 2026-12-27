@@ -20,6 +20,13 @@
 //   DELETE /api/weight-entries?id=<id>  -> WeightWriteResponse
 //   DELETE /api/weight-entries?plan=2   -> { ok: true }        (empty plan 2's log)
 //
+// A fourth, the training notebook ("Antrenman defteri"), by `?_resource=workouts`
+// (rewrite /api/workouts). Nothing in it feeds energy or macros:
+//   GET    /api/workouts?plan=1|2       -> { days: [...exercises: [...sets]] }
+//   PUT    /api/workouts { kind: day | exercise | set | order, ... } -> the changed container
+//   DELETE /api/workouts?kind=&id=      -> the changed container
+//   DELETE /api/workouts?plan=2         -> { ok: true }        (empty plan 2's notebook)
+//
 // Up to two named plans per user: the top-level columns are plan 1, `second_plan`
 // (jsonb, null = none) holds plan 2's body and `active_plan` (1 | 2) says which
 // one drives the meal plan. Food and allergen exclusions stay top-level and are
@@ -311,6 +318,9 @@ export default withSessionCookies({
     }
     if (url.searchParams.get("_resource") === "weight-entries") {
       return handleWeightEntries(request, user, url);
+    }
+    if (url.searchParams.get("_resource") === "workouts") {
+      return handleWorkouts(request, user, url);
     }
     const method = request.method.toUpperCase();
     if (method === "GET") return handleGet(user);
@@ -796,7 +806,7 @@ async function restRows<T>(target: string, init: RequestInit): Promise<T[]> {
   const res = await fetch(target, init);
   if (!res.ok) {
     // Status and response body only: the request headers carry the caller's token.
-    console.error(`weight entries: supabase ${res.status}`, await res.text());
+    console.error(`personal-plan: supabase ${res.status}`, await res.text());
     throw new SupabaseError(res.status);
   }
   return (await res.json()) as T[];
@@ -1022,6 +1032,366 @@ async function handleWeightEntries(
   } catch (e) {
     if (e instanceof SupabaseError) return json({ error: e.message }, 502);
     return json({ error: `weight entries request failed: ${e}` }, 500);
+  }
+}
+
+// -------- Training notebook ("Antrenman defteri") ------------------------------
+
+type WorkoutDayRow = { id: string; name: string; position: number };
+type WorkoutExerciseRow = {
+  id: string;
+  day_id: string;
+  name: string;
+  measure: "reps" | "time";
+  position: number;
+};
+type WorkoutSetRow = {
+  id: string;
+  exercise_id: string;
+  performed_on: string;
+  position: number;
+  reps: number | null;
+  weight_kg: number | null;
+  duration_sec: number | null;
+};
+
+const WORKOUT_DAY_COLS = "id,name,position";
+const WORKOUT_EXERCISE_COLS = "id,day_id,name,measure,position";
+const WORKOUT_SET_COLS = "id,exercise_id,performed_on,position,reps,weight_kg,duration_sec";
+// Same limits as WORKOUT_LIMITS in src/lib/workoutLog.ts and the checks in 35.
+const WORKOUT_LIMITS = {
+  dayNameMax: 40,
+  exerciseNameMax: 60,
+  reps: [1, 500],
+  weightKg: [0, 500],
+  durationSec: [1, 36000],
+  positionMax: 100000,
+  orderIdsMax: 500,
+} as const;
+
+function workoutId(v: unknown): string | null {
+  return typeof v === "string" && v.length > 0 && v.length <= 64 ? v : null;
+}
+
+function workoutName(v: unknown, max: number): string | null {
+  const name = typeof v === "string" ? v.trim() : "";
+  return name && name.length <= max ? name : null;
+}
+
+// Every write is safe to repeat: the client generates the ids and replays its
+// unsent writes, so a PUT is an upsert by id. Each answers with the container
+// it changed, for the client to put in place of its own.
+async function handleWorkouts(request: Request, user: AuthUser, url: URL): Promise<Response> {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  if (!supabaseUrl) return json({ error: "supabase not configured" }, 500);
+
+  const rest = restBase(supabaseUrl);
+  const owner = `user_id=eq.${encodeURIComponent(user.userId)}`;
+  const headers = userRestHeaders(user);
+  const writeHeaders = {
+    ...headers,
+    "content-type": "application/json",
+    prefer: "return=representation",
+  };
+  const eq = (column: string, value: string) => `${column}=eq.${encodeURIComponent(value)}`;
+
+  const upsert = (table: string, row: Record<string, unknown>) =>
+    restRows(`${rest}/${table}?on_conflict=id&select=id`, {
+      method: "POST",
+      headers: { ...writeHeaders, prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({
+        ...row,
+        user_id: user.userId,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+
+  // The containers.
+  const listDays = (plan: number) =>
+    restRows<WorkoutDayRow>(
+      `${rest}/workout_days?select=${WORKOUT_DAY_COLS}&${owner}&plan=eq.${plan}&order=position,created_at`,
+      { headers }
+    );
+  // All of the plan's moves, not one day's: a move between days changes two.
+  const listExercises = async (plan: number) => {
+    const rows = await restRows<WorkoutExerciseRow & { workout_days?: unknown }>(
+      `${rest}/workout_exercises?select=${WORKOUT_EXERCISE_COLS},workout_days!inner(plan)&${owner}&workout_days.plan=eq.${plan}&order=position,created_at`,
+      { headers }
+    );
+    return rows.map(({ workout_days: _day, ...row }) => row);
+  };
+  const listSets = (exerciseId: string) =>
+    restRows<WorkoutSetRow>(
+      `${rest}/workout_sets?select=${WORKOUT_SET_COLS}&${owner}&${eq("exercise_id", exerciseId)}&order=performed_on.desc,position,created_at`,
+      { headers }
+    );
+
+  const findDay = async (id: string) =>
+    (
+      await restRows<{ plan: 1 | 2 }>(
+        `${rest}/workout_days?select=plan&${owner}&${eq("id", id)}`,
+        { headers }
+      )
+    )[0];
+  const findExercise = async (id: string) =>
+    (
+      await restRows<{ day_id: string; measure: "reps" | "time" }>(
+        `${rest}/workout_exercises?select=day_id,measure&${owner}&${eq("id", id)}`,
+        { headers }
+      )
+    )[0];
+
+  // Writes the new positions of rows that are not already in place. Rows the
+  // list doesn't name (added on another device) go after it, in their old order.
+  const reorder = async (
+    table: string,
+    rows: { id: string; position: number }[],
+    ids: string[]
+  ) => {
+    const rank = (id: string) => {
+      const at = ids.indexOf(id);
+      return at === -1 ? ids.length : at;
+    };
+    const ordered = [...rows].sort((a, b) => rank(a.id) - rank(b.id));
+    await Promise.all(
+      ordered.flatMap((row, position) =>
+        row.position === position
+          ? []
+          : [
+              restRows(`${rest}/${table}?${eq("id", row.id)}&${owner}&select=id`, {
+                method: "PATCH",
+                headers: writeHeaders,
+                body: JSON.stringify({ position, updated_at: new Date().toISOString() }),
+              }),
+            ]
+      )
+    );
+  };
+
+  const method = request.method.toUpperCase();
+  const planParam = url.searchParams.get("plan");
+
+  try {
+    if (method === "GET") {
+      if (planParam !== "1" && planParam !== "2") return json({ error: "expected ?plan=1|2" }, 400);
+      const days = await restRows<
+        WorkoutDayRow & {
+          workout_exercises: (WorkoutExerciseRow & { workout_sets: WorkoutSetRow[] })[];
+        }
+      >(
+        `${rest}/workout_days?select=${WORKOUT_DAY_COLS},workout_exercises(${WORKOUT_EXERCISE_COLS},workout_sets(${WORKOUT_SET_COLS}))` +
+          `&${owner}&plan=eq.${planParam}&order=position,created_at` +
+          `&workout_exercises.order=position,created_at` +
+          `&workout_exercises.workout_sets.order=performed_on.desc,position,created_at`,
+        { headers }
+      );
+      return json(
+        {
+          days: days.map(({ workout_exercises, ...day }) => ({
+            ...day,
+            exercises: workout_exercises.map(({ workout_sets, ...exercise }) => ({
+              ...exercise,
+              sets: workout_sets,
+            })),
+          })),
+        },
+        200
+      );
+    }
+
+    if (method === "PUT") {
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return json({ error: "invalid json" }, 400);
+      }
+      if (typeof body !== "object" || body === null) return json({ error: "invalid json" }, 400);
+
+      if (body.kind === "order") {
+        const ids = body.ids;
+        if (
+          !Array.isArray(ids) ||
+          ids.length > WORKOUT_LIMITS.orderIdsMax ||
+          !ids.every((id): id is string => workoutId(id) !== null)
+        ) {
+          return json({ error: "expected ids: string[]" }, 400);
+        }
+        if (body.of === "day") {
+          if (body.plan !== 1 && body.plan !== 2) return json({ error: "expected plan: 1 | 2" }, 400);
+          await reorder("workout_days", await listDays(body.plan), ids);
+          return json({ days: await listDays(body.plan) }, 200);
+        }
+        if (body.of === "exercise") {
+          const dayId = workoutId(body.day_id);
+          if (!dayId) return json({ error: "expected day_id: string (1-64 chars)" }, 400);
+          const day = await findDay(dayId);
+          if (!day) return json({ error: "day not found" }, 404);
+          const inDay = (await listExercises(day.plan)).filter(row => row.day_id === dayId);
+          await reorder("workout_exercises", inDay, ids);
+          return json({ exercises: await listExercises(day.plan) }, 200);
+        }
+        return json({ error: "expected of: 'day' | 'exercise'" }, 400);
+      }
+
+      const id = workoutId(body.id);
+      if (!id) return json({ error: "expected id: string (1-64 chars)" }, 400);
+      const position = body.position;
+      if (!intIn(position, 0, WORKOUT_LIMITS.positionMax)) {
+        return json({ error: "expected position: integer >= 0" }, 400);
+      }
+
+      if (body.kind === "day") {
+        const name = workoutName(body.name, WORKOUT_LIMITS.dayNameMax);
+        if (!name) {
+          return json({ error: `expected name: string (1-${WORKOUT_LIMITS.dayNameMax} chars)` }, 400);
+        }
+        const plan = body.plan;
+        if (plan !== 1 && plan !== 2) return json({ error: "expected plan: 1 | 2" }, 400);
+        const [existing, profile] = await Promise.all([
+          findDay(id),
+          restRows<Pick<PersonalPlanRow, "second_plan">>(
+            `${rest}/personal_plan?select=second_plan&${owner}`,
+            { headers }
+          ),
+        ]);
+        if (existing && existing.plan !== plan) {
+          return json({ error: "plan does not match the day" }, 400);
+        }
+        // Like weight entries: the client keeps such a write and sends it again
+        // once the profile (or the just-added plan 2) is stored.
+        if (profile.length === 0) return json({ error: "no profile" }, 409);
+        if (plan === 2 && !profile[0].second_plan) return json({ error: "no second plan" }, 409);
+        await upsert("workout_days", { id, plan, name, position });
+        return json({ days: await listDays(plan) }, 200);
+      }
+
+      if (body.kind === "exercise") {
+        const name = workoutName(body.name, WORKOUT_LIMITS.exerciseNameMax);
+        if (!name) {
+          return json(
+            { error: `expected name: string (1-${WORKOUT_LIMITS.exerciseNameMax} chars)` },
+            400
+          );
+        }
+        const measure = body.measure;
+        if (measure !== "reps" && measure !== "time") {
+          return json({ error: "expected measure: 'reps' | 'time'" }, 400);
+        }
+        const dayId = workoutId(body.day_id);
+        if (!dayId) return json({ error: "expected day_id: string (1-64 chars)" }, 400);
+        const [day, existing] = await Promise.all([findDay(dayId), findExercise(id)]);
+        if (!day) return json({ error: "day not found" }, 404);
+        if (existing) {
+          // Its stored sets are all of one measure.
+          if (existing.measure !== measure) {
+            return json({ error: "measure cannot be changed" }, 400);
+          }
+          if (existing.day_id !== dayId && (await findDay(existing.day_id))?.plan !== day.plan) {
+            return json({ error: "cannot move to the other plan" }, 400);
+          }
+        }
+        await upsert("workout_exercises", { id, day_id: dayId, name, measure, position });
+        return json({ exercises: await listExercises(day.plan) }, 200);
+      }
+
+      if (body.kind === "set") {
+        const exerciseId = workoutId(body.exercise_id);
+        if (!exerciseId) return json({ error: "expected exercise_id: string (1-64 chars)" }, 400);
+        const performedOn = parseMeasuredOn(body.performed_on, new Date());
+        if (!performedOn) {
+          return json({ error: "expected performed_on: YYYY-MM-DD, not in the future" }, 400);
+        }
+        const exercise = await findExercise(exerciseId);
+        if (!exercise) return json({ error: "exercise not found" }, 404);
+
+        const reps = body.reps ?? null;
+        const weight = body.weight_kg ?? null;
+        const duration = body.duration_sec ?? null;
+        if (exercise.measure === "reps") {
+          const [min, max] = WORKOUT_LIMITS.reps;
+          if (!intIn(reps, min, max) || duration !== null) {
+            return json({ error: `expected reps: integer ${min}-${max}, and no duration_sec` }, 400);
+          }
+          const [low, high] = WORKOUT_LIMITS.weightKg;
+          if (
+            weight !== null &&
+            !(typeof weight === "number" && Number.isFinite(weight) && weight >= low && weight <= high)
+          ) {
+            return json({ error: `weight_kg must be a number between ${low} and ${high}, or null` }, 400);
+          }
+        } else {
+          const [min, max] = WORKOUT_LIMITS.durationSec;
+          if (!intIn(duration, min, max) || reps !== null || weight !== null) {
+            return json(
+              { error: `expected duration_sec: integer ${min}-${max}, and no reps or weight_kg` },
+              400
+            );
+          }
+        }
+        await upsert("workout_sets", {
+          id,
+          exercise_id: exerciseId,
+          performed_on: performedOn,
+          position,
+          reps,
+          weight_kg: weight,
+          duration_sec: duration,
+        });
+        return json({ exercise_id: exerciseId, sets: await listSets(exerciseId) }, 200);
+      }
+
+      return json({ error: "expected kind: 'day' | 'exercise' | 'set' | 'order'" }, 400);
+    }
+
+    if (method === "DELETE") {
+      const kind = url.searchParams.get("kind");
+      if (kind === null) {
+        // Only plan 2's notebook can be emptied: it goes away with the plan.
+        if (planParam !== "2") return json({ error: "expected ?kind=&id= or ?plan=2" }, 400);
+        await restRows(`${rest}/workout_days?${owner}&plan=eq.2&select=id`, {
+          method: "DELETE",
+          headers: writeHeaders,
+        });
+        return json({ ok: true }, 200);
+      }
+      const id = workoutId(url.searchParams.get("id"));
+      if (!id) return json({ error: "expected ?id=<id>" }, 400);
+      const remove = (table: string) =>
+        restRows(`${rest}/${table}?${eq("id", id)}&${owner}&select=id`, {
+          method: "DELETE",
+          headers: writeHeaders,
+        });
+
+      if (kind === "day") {
+        const day = await findDay(id);
+        if (!day) return json({ error: "not found" }, 404);
+        await remove("workout_days");
+        return json({ days: await listDays(day.plan) }, 200);
+      }
+      if (kind === "exercise") {
+        const exercise = await findExercise(id);
+        const day = exercise && (await findDay(exercise.day_id));
+        if (!day) return json({ error: "not found" }, 404);
+        await remove("workout_exercises");
+        return json({ exercises: await listExercises(day.plan) }, 200);
+      }
+      if (kind === "set") {
+        const [set] = await restRows<{ exercise_id: string }>(
+          `${rest}/workout_sets?select=exercise_id&${owner}&${eq("id", id)}`,
+          { headers }
+        );
+        if (!set) return json({ error: "not found" }, 404);
+        await remove("workout_sets");
+        return json({ exercise_id: set.exercise_id, sets: await listSets(set.exercise_id) }, 200);
+      }
+      return json({ error: "expected kind: 'day' | 'exercise' | 'set'" }, 400);
+    }
+
+    return json({ error: "method not allowed" }, 405);
+  } catch (e) {
+    if (e instanceof SupabaseError) return json({ error: e.message }, 502);
+    return json({ error: `workouts request failed: ${e}` }, 500);
   }
 }
 

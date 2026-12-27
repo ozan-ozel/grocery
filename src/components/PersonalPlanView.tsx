@@ -60,6 +60,8 @@ import {
   type WeightWriteResult,
 } from "@/lib/weightLog";
 import { WeightLogCard } from "@/components/WeightLogCard";
+import { WorkoutNotebookCard } from "@/components/WorkoutNotebookCard";
+import { getWorkoutStore } from "@/lib/workoutStore";
 import { cancelPress, flashPress, pressOnInnerControl } from "@/lib/pressFlash";
 import { formatMeasure } from "@/components/WeightChart";
 import {
@@ -606,8 +608,11 @@ export function PersonalPlanView({ userId }: Props) {
     setDeletingPlan(true);
     setDeletePlanFailed(false);
     try {
-      // Emptied first, so a new plan 2 never inherits this one's log.
-      if (userId) await clearPlanTwoEntries();
+      // Emptied first, so a new plan 2 never inherits this one's log or notebook.
+      if (userId) {
+        await getWorkoutStore(userId, 2).empty();
+        await clearPlanTwoEntries();
+      }
       removeSecondPlan();
       planTwo.pending = null;
       setEntryFailed(2, false);
@@ -1509,6 +1514,10 @@ export function PersonalPlanView({ userId }: Props) {
           }
           onEntries={entries => setLoggedEntries({ plan: activePlan, entries })}
         />
+      )}
+
+      {userId && !editing && (
+        <WorkoutNotebookCard key={activePlan} userId={userId} plan={activePlan} />
       )}
 
       <section className="rounded-lg border border-border p-3">
