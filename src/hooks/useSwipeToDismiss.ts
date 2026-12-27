@@ -11,6 +11,11 @@ const FLICK_MIN_DISTANCE_PX = 24;
 // finger lifts, so a scroll can't turn into a drag mid-gesture or vice versa.
 const SLOP_PX = 8;
 const SLIDE_OUT_MS = 200;
+// Two-stage sheets: a drag from full height released past this share of the
+// sheet closes it; a shorter one rests it at the half stage.
+const CLOSE_FROM_FULL = 0.75;
+// The half stage's share of the screen.
+const HALF_OF_SCREEN = 0.47;
 
 // Touches that start here never begin a sheet drag: text fields (dragging
 // there selects text / moves the caret) and anything explicitly opted out —
@@ -45,8 +50,13 @@ type Mode = "idle" | "blocked" | "pending" | "drag" | "scroll";
 // sheet drag, the page/list underneath must not also scroll or pull-to-refresh.
 // Downward drag only — a sheet doesn't resist upward drag since there's
 // nowhere for it to go past "open."
-export function useSwipeToDismiss(onDismiss: () => void) {
+//
+// With `twoStage`, a swipe down first rests the sheet at about half the
+// screen (`half` is then its geometry); from there, down closes it and up opens it
+// fully again. Dragging all the way down without lifting closes it at once.
+export function useSwipeToDismiss(onDismiss: () => void, twoStage = false) {
   const [dragY, setDragY] = useState(0);
+  const [half, setHalf] = useState<{ height: number; offset: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const sheetRef = useRef<HTMLElement | null>(null);
   const onDismissRef = useRef(onDismiss);
@@ -63,6 +73,8 @@ export function useSwipeToDismiss(onDismiss: () => void) {
     let lastT = 0;
     let velocity = 0;
     let currentDrag = 0;
+    // Where the sheet rests: 0 at full height, how far it is lowered at half.
+    let rest = 0;
     let dismissTimer: number | undefined;
 
     function onTouchStart(e: TouchEvent) {
@@ -92,12 +104,12 @@ export function useSwipeToDismiss(onDismiss: () => void) {
 
       if (mode === "pending") {
         if (Math.abs(dy) < SLOP_PX && Math.abs(dx) < SLOP_PX) return;
-        // Horizontal, upward, or over scrolled-down content: leave the
-        // gesture to the browser.
+        // Horizontal, upward (unless there is height to regain), or over
+        // scrolled-down content: leave the gesture to the browser.
         if (
           Math.abs(dx) > Math.abs(dy) ||
-          dy < 0 ||
-          isInsideScrolledContent(e.target as Element | null, sheet!)
+          (dy < 0 && rest === 0) ||
+          (dy > 0 && isInsideScrolledContent(e.target as Element | null, sheet!))
         ) {
           mode = "scroll";
           return;
@@ -114,8 +126,8 @@ export function useSwipeToDismiss(onDismiss: () => void) {
       lastT = e.timeStamp;
       // Follow the finger from where the drag was recognised, not from the
       // touch's origin, so the sheet doesn't jump by SLOP_PX on the first move.
-      currentDrag = Math.max(0, dy - SLOP_PX);
-      setDragY(currentDrag);
+      currentDrag = Math.max(-rest, dy - Math.sign(dy) * SLOP_PX);
+      setDragY(rest + currentDrag);
     }
 
     function onTouchEnd() {
@@ -123,11 +135,29 @@ export function useSwipeToDismiss(onDismiss: () => void) {
       mode = "idle";
       if (!wasDrag) return;
       setIsDragging(false);
-      const shouldDismiss =
-        currentDrag > DISMISS_THRESHOLD_PX ||
-        (velocity > FLICK_VELOCITY_PX_PER_MS && currentDrag > FLICK_MIN_DISTANCE_PX);
-      if (!shouldDismiss) {
-        setDragY(0);
+      const past = (distance: number, speed: number) =>
+        distance > DISMISS_THRESHOLD_PX ||
+        (speed > FLICK_VELOCITY_PX_PER_MS && distance > FLICK_MIN_DISTANCE_PX);
+      if (past(-currentDrag, -velocity)) {
+        expand();
+        return;
+      }
+      if (!past(currentDrag, velocity)) {
+        setDragY(rest);
+        return;
+      }
+      const height = sheet!.offsetHeight;
+      const lowered = height - sheet!.parentElement!.offsetHeight * HALF_OF_SCREEN;
+      // A sheet that is not taller than the half stage just closes.
+      if (
+        twoStage &&
+        rest === 0 &&
+        lowered > DISMISS_THRESHOLD_PX &&
+        currentDrag < height * CLOSE_FROM_FULL
+      ) {
+        rest = lowered;
+        setHalf({ height, offset: rest });
+        setDragY(rest);
         return;
       }
       // Slide the rest of the way off-screen (the sheet's own transform
@@ -136,11 +166,29 @@ export function useSwipeToDismiss(onDismiss: () => void) {
       dismissTimer = window.setTimeout(() => onDismissRef.current(), SLIDE_OUT_MS);
     }
 
+    function expand() {
+      rest = 0;
+      setHalf(null);
+      setDragY(0);
+    }
+
+    // The keyboard needs the room, and a resize makes the half height stale.
+    function onFocusIn(e: FocusEvent) {
+      if (rest > 0 && (e.target as Element | null)?.closest("input, textarea")) expand();
+    }
+    function onResize() {
+      if (rest > 0 && dismissTimer === undefined) expand();
+    }
+
+    sheet.addEventListener("focusin", onFocusIn);
+    window.addEventListener("resize", onResize);
     sheet.addEventListener("touchstart", onTouchStart, { passive: true });
     sheet.addEventListener("touchmove", onTouchMove, { passive: false });
     sheet.addEventListener("touchend", onTouchEnd);
     sheet.addEventListener("touchcancel", onTouchEnd);
     return () => {
+      sheet.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("resize", onResize);
       sheet.removeEventListener("touchstart", onTouchStart);
       sheet.removeEventListener("touchmove", onTouchMove);
       sheet.removeEventListener("touchend", onTouchEnd);
@@ -149,5 +197,5 @@ export function useSwipeToDismiss(onDismiss: () => void) {
     };
   }, []);
 
-  return { sheetRef, dragY, isDragging };
+  return { sheetRef, dragY, isDragging, half };
 }

@@ -15,6 +15,8 @@ type Props = {
   from: WorkoutSet | null;
   onSave: (values: SetValues) => void;
   onCancel: () => void;
+  // Inside a card that already has a border.
+  unframed?: boolean;
 };
 
 const FIELD_CLASS = "h-9 text-sm";
@@ -31,11 +33,11 @@ function text(value: number | null | undefined): string {
   return value === null || value === undefined ? "" : String(value).replace(".", ",");
 }
 
-// One set: reps with an optional weight, or a duration. It opens filled in, so
-// repeating a set is a tap on Kaydet.
-export function WorkoutSetForm({ measure, date: initialDate, from, onSave, onCancel }: Props) {
-  const today = localToday();
-  const [date, setDate] = useState(initialDate);
+export type SetAmount = Omit<SetValues, "performedOn">;
+
+// The number fields of a set, reps with an optional weight or a duration, and
+// their check. Shared by the set form and a new move's first set.
+export function useSetAmount(measure: WorkoutMeasure, from: WorkoutSet | null) {
   const [reps, setReps] = useState(text(from?.reps));
   const [weight, setWeight] = useState(text(from?.weightKg));
   const startSec = from?.durationSec ?? null;
@@ -45,15 +47,13 @@ export function WorkoutSetForm({ measure, date: initialDate, from, onSave, onCan
   const [seconds, setSeconds] = useState(
     startSec === null || (startSec >= 60 && startSec % 60 === 0) ? "" : String(startSec % 60),
   );
-  const [errors, setErrors] = useState<string[]>([]);
 
-  function save() {
+  const empty =
+    measure === "reps" ? reps === "" && weight.trim() === "" : minutes === "" && seconds === "";
+
+  function read(): { values: SetAmount; errors: string[] } {
     const found: string[] = [];
-    // YYYY-MM-DD strings compare in date order.
-    if (!date || date < "2000-01-01") found.push("Geçerli bir tarih seç.");
-    else if (date > today) found.push("Gelecek bir tarih seçilemez.");
-
-    const values: SetValues = { performedOn: date, reps: null, weightKg: null, durationSec: null };
+    const values: SetAmount = { reps: null, weightKg: null, durationSec: null };
     if (measure === "reps") {
       values.reps = reps === "" ? Number.NaN : Number(reps);
       if (!inRange(values.reps, WORKOUT_LIMITS.reps)) found.push("Tekrar 1–500 arasında olmalı.");
@@ -68,8 +68,7 @@ export function WorkoutSetForm({ measure, date: initialDate, from, onSave, onCan
       if (!inRange(values.durationSec, WORKOUT_LIMITS.durationSec))
         found.push("Süre 1 saniye ile 10 saat arasında olmalı.");
     }
-    setErrors(found);
-    if (found.length === 0) onSave(values);
+    return { values, errors: found };
   }
 
   const numberField = (
@@ -77,12 +76,14 @@ export function WorkoutSetForm({ measure, date: initialDate, from, onSave, onCan
     value: string,
     set: (value: string) => void,
     clean: (value: string) => string,
+    placeholder?: string,
   ) => (
     <Field label={label}>
       <Input
         type="text"
         inputMode={clean === sanitizeDecimal ? "decimal" : "numeric"}
         autoComplete="off"
+        placeholder={placeholder}
         className={FIELD_CLASS}
         value={value}
         onInput={(event: Event) => {
@@ -97,26 +98,69 @@ export function WorkoutSetForm({ measure, date: initialDate, from, onSave, onCan
     </Field>
   );
 
+  const fields = (
+    <div className="grid grid-cols-2 gap-3">
+      {measure === "reps" ? (
+        <>
+          {numberField("Tekrar", reps, setReps, digits)}
+          {numberField("Ağırlık (kg)", weight, setWeight, sanitizeDecimal, "isteğe bağlı")}
+        </>
+      ) : (
+        <>
+          {numberField("Dakika", minutes, setMinutes, digits)}
+          {numberField("Saniye", seconds, setSeconds, digits)}
+        </>
+      )}
+    </div>
+  );
+
+  return { fields, empty, read };
+}
+
+export function SetErrors({ errors }: { errors: string[] }) {
+  if (errors.length === 0) return null;
+  return (
+    <ul role="alert" className="space-y-0.5 text-xs text-signal">
+      {errors.map(error => (
+        <li key={error}>{error}</li>
+      ))}
+    </ul>
+  );
+}
+
+// One set. It opens filled in, so repeating a set is a tap on Kaydet.
+export function WorkoutSetForm({
+  measure,
+  date: initialDate,
+  from,
+  onSave,
+  onCancel,
+  unframed,
+}: Props) {
+  const today = localToday();
+  const [date, setDate] = useState(initialDate);
+  const [errors, setErrors] = useState<string[]>([]);
+  const amount = useSetAmount(measure, from);
+
+  function save() {
+    const found: string[] = [];
+    // YYYY-MM-DD strings compare in date order.
+    if (!date || date < "2000-01-01") found.push("Geçerli bir tarih seç.");
+    else if (date > today) found.push("Gelecek bir tarih seçilemez.");
+    const { values, errors: amountErrors } = amount.read();
+    found.push(...amountErrors);
+    setErrors(found);
+    if (found.length === 0) onSave({ performedOn: date, ...values });
+  }
+
   return (
     <form
-      className="space-y-3 rounded-md border border-border p-3"
+      className={unframed ? "space-y-3 p-2" : "space-y-3 rounded-md border border-border p-3"}
       onSubmit={(event: Event) => {
         event.preventDefault();
         save();
       }}>
-      <div className="grid grid-cols-2 gap-3">
-        {measure === "reps" ? (
-          <>
-            {numberField("Tekrar", reps, setReps, digits)}
-            {numberField("Ağırlık (kg, isteğe bağlı)", weight, setWeight, sanitizeDecimal)}
-          </>
-        ) : (
-          <>
-            {numberField("Dakika", minutes, setMinutes, digits)}
-            {numberField("Saniye", seconds, setSeconds, digits)}
-          </>
-        )}
-      </div>
+      {amount.fields}
       <Field label="Tarih">
         <Input
           type="date"
@@ -127,13 +171,7 @@ export function WorkoutSetForm({ measure, date: initialDate, from, onSave, onCan
           onInput={(event: Event) => setDate((event.target as HTMLInputElement).value)}
         />
       </Field>
-      {errors.length > 0 && (
-        <ul role="alert" className="space-y-0.5 text-xs text-signal">
-          {errors.map(error => (
-            <li key={error}>{error}</li>
-          ))}
-        </ul>
-      )}
+      <SetErrors errors={errors} />
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="flex-1" onClick={onCancel}>
           Vazgeç

@@ -59,6 +59,8 @@
    purpose — electric blue drives progress/primary, red is reserved for
    destructive only. */
 :root[data-theme="arduvaz"] {
+  /* Native parts too: scrollbars, the date picker's icon. */
+  color-scheme: dark;
   --color-background: #11161f;
   --color-foreground: #e8edf4;
 

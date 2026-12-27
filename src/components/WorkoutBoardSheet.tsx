@@ -2,20 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { SmoothPillTabs } from "@/components/ui/smooth-pill";
 import { WorkoutItemMenu } from "@/components/WorkoutItemMenu";
+import { WorkoutMoveForm } from "@/components/WorkoutMoveForm";
 import { WorkoutNameForm } from "@/components/WorkoutNameForm";
+import { WorkoutSetForm } from "@/components/WorkoutSetForm";
 import { UnsentMark, WorkoutStatus } from "@/components/WorkoutStatus";
+import { localToday } from "@/lib/weightLog";
 import {
   daysInOrder,
   exercisesOf,
   nextPosition,
+  prefillFor,
   sessionsOf,
   summarizeSession,
   WORKOUT_LIMITS,
   type WorkoutDay,
   type WorkoutExercise,
-  type WorkoutMeasure,
   type WorkoutNotebook,
 } from "@/lib/workoutLog";
 import type { WorkoutState, WorkoutStore } from "@/lib/workoutStore";
@@ -32,14 +34,12 @@ type Props = {
   onClose: () => void;
 };
 
-const MEASURES: { value: WorkoutMeasure; label: string }[] = [
-  { value: "reps", label: "Tekrar" },
-  { value: "time", label: "Süre" },
-];
-
 const ICON_BUTTON =
   "shrink-0 rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent active:text-foreground";
-const LIST = "w-64 max-w-[80%] shrink-0 snap-start";
+// Narrow, so two days fit side by side on a phone; a list with an open form or
+// menu widens to fit it.
+const listClass = (wide: boolean) =>
+  `${wide ? "w-64 max-w-[80%]" : "w-40"} shrink-0 snap-start`;
 
 // The ids with the item at `index` swapped with its neighbour.
 function swapped(rows: { id: string }[], index: number, by: -1 | 1): string[] {
@@ -60,11 +60,23 @@ export function WorkoutBoardSheet({
 }: Props) {
   // The one open menu, by its list's or card's id.
   const [menuId, setMenuId] = useState<string | null>(null);
-  // The one open add form: "day", or the id of the list getting a move.
+  // The one open add form: "day", the id of the list getting a move, or the
+  // id of the move getting a set.
   const [adding, setAdding] = useState<string | null>(startAdding ? "day" : null);
-  const [measure, setMeasure] = useState<WorkoutMeasure>("reps");
   const boardRef = useRef<HTMLDivElement>(null);
   const days = daysInOrder(notebook);
+  const openId = adding ?? menuId;
+  // The list the open form or menu is in ("day" for the "+ Liste" form).
+  const wideId = notebook.exercises.find(item => item.id === openId)?.dayId ?? openId;
+
+  // A list that widened may now end past the board's edge.
+  useEffect(() => {
+    const board = boardRef.current;
+    const list = wideId && board?.querySelector<HTMLElement>(`[data-day="${wideId}"]`);
+    if (!board || !list) return;
+    const over = list.getBoundingClientRect().right - board.getBoundingClientRect().right + 20;
+    if (over > 0) board.scrollLeft += over;
+  }, [wideId]);
 
   useEffect(() => {
     const board = boardRef.current;
@@ -75,7 +87,6 @@ export function WorkoutBoardSheet({
 
   function openAdd(target: string) {
     setMenuId(null);
-    setMeasure("reps");
     setAdding(target);
   }
 
@@ -85,7 +96,9 @@ export function WorkoutBoardSheet({
   }
 
   function renderCard(exercise: WorkoutExercise, index: number, siblings: WorkoutExercise[]) {
-    const [latest] = sessionsOf(notebook, exercise.id);
+    const sessions = sessionsOf(notebook, exercise.id);
+    const [latest] = sessions;
+    const today = localToday();
     const setCount = notebook.sets.filter(set => set.exerciseId === exercise.id).length;
     const reorder = (by: -1 | 1) => () =>
       store.enqueue({
@@ -151,6 +164,40 @@ export function WorkoutBoardSheet({
             />
           </div>
         )}
+        <div className="border-t border-border p-1">
+          {adding === exercise.id ? (
+            <WorkoutSetForm
+              unframed
+              measure={exercise.measure}
+              date={today}
+              from={prefillFor(sessions, today)}
+              onSave={values => {
+                const onDate = sessions.find(session => session.date === values.performedOn);
+                store.enqueue({
+                  type: "putSet",
+                  set: {
+                    ...values,
+                    id: crypto.randomUUID(),
+                    exerciseId: exercise.id,
+                    position: nextPosition(onDate?.sets ?? []),
+                  },
+                });
+                setAdding(null);
+              }}
+              onCancel={() => setAdding(null)}
+            />
+          ) : (
+            <Button
+              type="button"
+              variant="quiet"
+              size="sm"
+              className="w-full justify-start"
+              aria-label={`${exercise.name}: set ekle`}
+              onClick={() => openAdd(exercise.id)}>
+              <Plus /> Set
+            </Button>
+          )}
+        </div>
       </li>
     );
   }
@@ -166,7 +213,7 @@ export function WorkoutBoardSheet({
         key={day.id}
         data-day={day.id}
         aria-label={day.name}
-        className={`flex max-h-full flex-col self-start rounded-lg border border-border p-2 ${LIST}`}>
+        className={`flex max-h-full flex-col self-start rounded-lg border border-border p-2 ${listClass(wideId === day.id)}`}>
         <div className="flex shrink-0 items-center gap-1 pl-1">
           <h3 className="min-w-0 flex-1 break-words text-sm font-semibold text-foreground">
             {day.name}
@@ -203,33 +250,35 @@ export function WorkoutBoardSheet({
           )}
           {exercises.length > 0 && <ul className="space-y-2">{exercises.map(renderCard)}</ul>}
           {adding === day.id ? (
-            <WorkoutNameForm
-              label="Hareket adı"
-              maxLength={WORKOUT_LIMITS.exerciseNameMax}
-              submitLabel="Ekle"
-              onSubmit={name => {
+            <WorkoutMoveForm
+              onSubmit={(name, measure, firstSet) => {
+                const id = crypto.randomUUID();
                 store.enqueue({
                   type: "putExercise",
                   exercise: {
-                    id: crypto.randomUUID(),
+                    id,
                     dayId: day.id,
                     name,
                     measure,
                     position: nextPosition(exercises),
                   },
                 });
+                if (firstSet) {
+                  store.enqueue({
+                    type: "putSet",
+                    set: {
+                      ...firstSet,
+                      id: crypto.randomUUID(),
+                      exerciseId: id,
+                      performedOn: localToday(),
+                      position: 0,
+                    },
+                  });
+                }
                 setAdding(null);
               }}
-              onCancel={() => setAdding(null)}>
-              <SmoothPillTabs
-                surface="card"
-                value={measure}
-                onChange={setMeasure}
-                items={MEASURES}
-                className="flex"
-                itemClassName="flex-1"
-              />
-            </WorkoutNameForm>
+              onCancel={() => setAdding(null)}
+            />
           ) : (
             <Button
               type="button"
@@ -246,14 +295,14 @@ export function WorkoutBoardSheet({
   }
 
   return (
-    <BottomSheet title="Antrenman defteri" titleId="workout-board-title" onClose={onClose}>
+    <BottomSheet title="Antrenman defteri" titleId="workout-board-title" twoStage onClose={onClose}>
       <div className="flex h-[70vh] min-h-0 flex-col gap-3">
         <WorkoutStatus state={state} store={store} />
         <div
           ref={boardRef}
           className="-mx-5 flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto overscroll-x-contain px-5">
           {days.map(renderDay)}
-          <div className={`self-start ${LIST}`}>
+          <div data-day="day" className={`self-start ${listClass(wideId === "day")}`}>
             {adding === "day" ? (
               <div className="rounded-lg border border-border p-2">
                 <WorkoutNameForm

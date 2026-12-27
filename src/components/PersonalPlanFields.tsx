@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useId, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { InfoModal } from "@/components/InfoModal";
@@ -37,6 +37,10 @@ export function SourceBadge({
   );
 }
 
+// Not useId: Preact restarts its ids inside every portaled sheet, so a sheet's
+// labels pointed at fields on the page behind it.
+let lastFieldId = 0;
+
 export function Field({
   label,
   children,
@@ -59,7 +63,7 @@ export function Field({
   labelClassName?: string;
 }) {
   const [showInfo, setShowInfo] = useState(false);
-  const controlId = useId();
+  const [controlId] = useState(() => `field-${++lastFieldId}`);
   const control = isValidElement(children)
     ? cloneElement(children as React.ReactElement<{ id?: string }>, {
         id: controlId,

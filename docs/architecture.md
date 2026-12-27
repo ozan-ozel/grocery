@@ -591,7 +591,9 @@ text drops a write (with a notice), typically because its parent was deleted els
 return to the app and every 30 s. The app opens only the shopping list when started offline, so the notebook itself
 is reachable without a connection only if the app was already open.
 
-UI: `WorkoutNotebookCard` (shown when `WeightLogCard` is), `WorkoutBoardSheet`, `WorkoutExerciseSheet`. The chart's
+UI: `WorkoutNotebookCard` (shown when `WeightLogCard` is), `WorkoutBoardSheet`, `WorkoutExerciseSheet`. Sets are
+entered on the board itself (`WorkoutSetForm` inside a card, `WorkoutMoveForm` for a new move with its first set) or
+in the move's sheet; the list with an open form or menu is wider than the others. The chart's
 point for a date is its best single set, never a total. Pure helpers are in `src/lib/workoutLog.ts`.
 
 ### Saved meals (Yemeklerim)
@@ -756,6 +758,11 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
   `ConfirmModal`, `InfoModal` and `UnsavedChangesDialog`, which portal too. Every close path (X, backdrop,
   Escape, swipe) slides the sheet out before it unmounts; the modals fade on their cancel paths through
   `useExitTransition`.
+  Pass `twoStage` for a tall sheet whose content can shrink: a swipe down first rests it at about half the screen,
+  a second closes it, a swipe up restores it, and one long drag closes it at once. Focusing a field or a resize
+  (the keyboard) restores full height. Used by the training notebook's board.
+  Form fields inside a sheet: use `Field` (`PersonalPlanFields.tsx`), not `useId`; Preact restarts `useId`'s ids in a
+  portaled sheet, so its labels would point at fields on the page behind it.
 
 - **Press feedback on collapsible cards** — `flashPress` / `cancelPress` in
   [src/lib/pressFlash.ts](../src/lib/pressFlash.ts) play the `[data-press-flash]` glow (index.css) on

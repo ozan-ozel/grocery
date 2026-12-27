@@ -10,6 +10,9 @@ type Props = {
   // Id for the title element, so the dialog's aria-labelledby has a target.
   titleId: string;
   onClose: () => void;
+  // A swipe down first rests the sheet at half height (see useSwipeToDismiss).
+  // For tall sheets whose content can shrink (min-h-0).
+  twoStage?: boolean;
   children: ComponentChildren;
 };
 
@@ -33,9 +36,11 @@ type Props = {
 // backdrop) before it unmounts, the same 200ms the swipe dismiss uses; before,
 // only the swipe animated and the others made it vanish.
 const CLOSE_MS = 200;
+// The sheet's own bottom padding (p-5).
+const PADDING_BOTTOM_PX = 20;
 
-export function BottomSheet({ title, titleId, onClose, children }: Props) {
-  const { sheetRef, dragY, isDragging } = useSwipeToDismiss(onClose);
+export function BottomSheet({ title, titleId, onClose, twoStage = false, children }: Props) {
+  const { sheetRef, dragY, isDragging, half } = useSwipeToDismiss(onClose, twoStage);
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
   const onCloseRef = useRef(onClose);
@@ -77,7 +82,19 @@ export function BottomSheet({ title, titleId, onClose, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        style={!closing && dragY ? { transform: `translateY(${dragY}px)` } : undefined}
+        style={
+          closing
+            ? undefined
+            : {
+                transform: dragY ? `translateY(${dragY}px)` : undefined,
+                // At half height the lower part is off screen: padding keeps
+                // the content above it.
+                ...(half && {
+                  height: half.height,
+                  paddingBottom: PADDING_BOTTOM_PX + Math.min(dragY, half.offset),
+                }),
+              }
+        }
         className={`relative z-10 flex max-h-[calc(100%-1rem)] w-full flex-col rounded-t-2xl border border-border bg-card p-5 pt-2 starting:translate-y-full ${isDragging ? "" : "transition-transform duration-200"} ${closing ? "pointer-events-none translate-y-full ease-in" : "ease-out"}`}>
         <SheetDragHandle />
         <div className="mb-4 flex shrink-0 items-center justify-between">
