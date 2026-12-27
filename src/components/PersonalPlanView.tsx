@@ -60,6 +60,7 @@ import {
   type WeightWriteResult,
 } from "@/lib/weightLog";
 import { WeightLogCard } from "@/components/WeightLogCard";
+import { cancelPress, flashPress, pressOnInnerControl } from "@/lib/pressFlash";
 import { formatMeasure } from "@/components/WeightChart";
 import {
   calculateTargets,
@@ -380,6 +381,24 @@ export function PersonalPlanView({ userId }: Props) {
   // sit near the top; editing always shows it, and folds back to this after.
   const [profileOpen, setProfileOpen] = useState(false);
   const profileBodyOpen = editing || profileOpen;
+  // Profile card press handling: closed, the whole card opens it; open, its
+  // title row closes it (not while editing, when the body stays open). The
+  // chevron and the summary line keep their own clicks; other controls in the
+  // card (Düzenle, plan tabs, source badge) are left alone.
+  const profileCardRef = useRef<HTMLElement>(null);
+  const profileHeaderRef = useRef<HTMLHeadingElement | null>(null);
+  const defaultsBoxRef = useRef<HTMLDivElement>(null);
+  const profileToggleRef = useRef<HTMLButtonElement>(null);
+  const profileSummaryRef = useRef<HTMLButtonElement>(null);
+  function profilePressTarget(event: Event): HTMLElement | null {
+    if (editing) return null;
+    const target = event.target as Element;
+    const ownToggle =
+      profileToggleRef.current?.contains(target) || profileSummaryRef.current?.contains(target);
+    if (!ownToggle && pressOnInnerControl(event, null)) return null;
+    if (!profileBodyOpen) return profileCardRef.current;
+    return profileHeaderRef.current?.contains(target) ? profileHeaderRef.current : null;
+  }
   // The folded Profil's line; the plan name is left out while the plan
   // switcher above it already shows it.
   const profileSummary = [
@@ -962,15 +981,39 @@ export function PersonalPlanView({ userId }: Props) {
         </div>
       )}
 
-      <section className="rounded-lg border border-border p-3">
+      <section
+        ref={profileCardRef as never}
+        className={cn(
+          "rounded-lg border border-border p-3",
+          !profileBodyOpen && !editing && "cursor-pointer",
+        )}
+        onPointerDown={event => flashPress(profilePressTarget(event))}
+        onPointerCancel={() => {
+          cancelPress(profileCardRef.current);
+          cancelPress(profileHeaderRef.current);
+        }}
+        onClick={event => {
+          const target = event.target as Element;
+          // The chevron and summary line toggle on their own.
+          if (
+            profileToggleRef.current?.contains(target) ||
+            profileSummaryRef.current?.contains(target)
+          )
+            return;
+          if (!profilePressTarget(event)) return;
+          setConfirmingDelete(false);
+          setProfileOpen(!profileBodyOpen);
+        }}>
         <h2
           ref={el => {
+            profileHeaderRef.current = el;
             sourceReferrerRefs.current[
               "Profil girdileri ve enerji planlama çerçevesi"
             ] = el;
           }}
           className={cn(
             "flex items-center gap-2 rounded px-1 text-sm font-semibold transition-colors duration-700",
+            profileBodyOpen && !editing && "cursor-pointer",
             highlightedReferrer ===
               "Profil girdileri ve enerji planlama çerçevesi" &&
               "jump-star bg-signal/10 ring-2 ring-signal/50",
@@ -999,6 +1042,7 @@ export function PersonalPlanView({ userId }: Props) {
           )}
           {!editing && (
             <button
+              ref={profileToggleRef}
               type="button"
               aria-expanded={profileOpen}
               aria-controls="profile-body"
@@ -1070,6 +1114,7 @@ export function PersonalPlanView({ userId }: Props) {
         )}
         {!profileBodyOpen && (
           <button
+            ref={profileSummaryRef}
             type="button"
             aria-expanded={false}
             aria-controls="profile-body"
@@ -1185,9 +1230,17 @@ export function PersonalPlanView({ userId }: Props) {
                   setDraft(current => (current ? { ...current, scope: value } : current))
                 }
               />
-              <div className="mt-3 rounded-lg border border-border">
+              <div ref={defaultsBoxRef} className="mt-3 rounded-lg border border-border">
                 <button
                   type="button"
+                  // Closed, the whole box glows; open, only this header row.
+                  onPointerDown={event =>
+                    flashPress(defaultsExpanded ? event.currentTarget : defaultsBoxRef.current)
+                  }
+                  onPointerCancel={event => {
+                    cancelPress(event.currentTarget);
+                    cancelPress(defaultsBoxRef.current);
+                  }}
                   onClick={() => setDefaultsExpanded(!defaultsExpanded)}
                   className="flex w-full cursor-pointer items-center justify-between rounded-lg p-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent active:bg-accent">
                   <span>Varsayılan olarak dolduruldu — istersen değiştir</span>
@@ -1763,7 +1816,10 @@ export function PersonalPlanView({ userId }: Props) {
         <details
           open={howOpen}
           onToggle={event => {
+            // Native toggles not started by the summary click below (e.g.
+            // find-in-page opening it) still land here.
             const opened = (event.target as HTMLDetailsElement).open;
+            if (opened === howOpen) return;
             setHowOpen(opened);
             howDetails.onToggle(opened);
           }}
@@ -1775,6 +1831,19 @@ export function PersonalPlanView({ userId }: Props) {
           )}>
           <summary
             ref={howDetails.ref}
+            // The summary drives the state itself, so the animated gradient
+            // edge is swapped for the plain border in the same frame the
+            // close starts. Left to the native toggle event (which fires a
+            // task later), the closing panel faded out over that gradient
+            // and the whole card flashed red.
+            onClick={event => {
+              event.preventDefault();
+              const opened = !howOpen;
+              setHowOpen(opened);
+              howDetails.onToggle(opened);
+            }}
+            onPointerDown={event => flashPress(event.currentTarget)}
+            onPointerCancel={event => cancelPress(event.currentTarget)}
             className={`flex cursor-pointer list-none items-center justify-between bg-background p-3 text-sm font-semibold ${
               howOpen
                 ? "rounded-t-[calc(0.5rem-1px)]"
@@ -1929,7 +1998,10 @@ export function PersonalPlanView({ userId }: Props) {
         <details
           open={showSources}
           onToggle={event => {
+            // Native toggles not started by the summary click below (e.g.
+            // find-in-page opening it) still land here.
             const opened = (event.target as HTMLDetailsElement).open;
+            if (opened === showSources) return;
             setShowSources(opened);
             sourcesDetails.onToggle(opened);
           }}
@@ -1941,6 +2013,19 @@ export function PersonalPlanView({ userId }: Props) {
           )}>
           <summary
             ref={sourcesDetails.ref}
+            // The summary drives the state itself, so the animated gradient
+            // edge is swapped for the plain border in the same frame the
+            // close starts. Left to the native toggle event (which fires a
+            // task later), the closing panel faded out over that gradient
+            // and the whole card flashed red.
+            onClick={event => {
+              event.preventDefault();
+              const opened = !showSources;
+              setShowSources(opened);
+              sourcesDetails.onToggle(opened);
+            }}
+            onPointerDown={event => flashPress(event.currentTarget)}
+            onPointerCancel={event => cancelPress(event.currentTarget)}
             className={`flex cursor-pointer list-none items-center justify-between bg-background p-3 text-sm font-semibold ${
               showSources
                 ? "rounded-t-[calc(0.5rem-1px)]"

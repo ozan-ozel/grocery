@@ -24,19 +24,39 @@ type Props = {
 };
 
 // Room for the value labels (left) and the date labels (bottom) in the full chart.
-const LABEL_WIDTH = 40;
-const DATE_HEIGHT = 16;
-// The least gap kept between the two value labels' centres (a 10px line plus
-// a little air), and the width two date labels need side by side.
-const VALUE_LABEL_GAP = 12;
+const LABEL_WIDTH = 44;
+const DATE_HEIGHT = 18;
+// The width two date labels need side by side.
 const DATE_LABELS_WIDTH = 80;
+// Dots on every point only while they stay apart; past this the line alone
+// reads better and only the latest point is marked.
+const MAX_DOTS = 24;
+
+let gradientSeq = 0;
+
+// Gridline values for the full chart: a round step (0.5, 1, 2, 5, 10 …) that
+// gives two to four lines inside [min, max].
+function ticks(min: number, max: number): number[] {
+  const span = max - min;
+  if (!(span > 0)) return [];
+  const steps = [0.5, 1, 2, 5, 10, 20, 50];
+  const step = steps.find(candidate => span / candidate <= 4) ?? span / 3;
+  const out: number[] = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) {
+    out.push(Number(v.toFixed(2)));
+  }
+  return out.length >= 2 ? out : [Number(((min + max) / 2).toFixed(2))];
+}
 
 // A hand-drawn line chart like MacroSummaryCard's rings and NutritionRadarChart:
-// the raw points joined by a line, x by calendar date (a gap in the log shows as
-// a gap). The SVG is drawn at the measured pixel width so the dots stay round.
+// the raw points joined by a line over a fading area, x by calendar date (a gap
+// in the log shows as a gap). The full chart adds round-value gridlines, the
+// first and last dates, and the latest value beside its point. The SVG is drawn
+// at the measured pixel width so the dots stay round.
 export function WeightChart({ entries, measure, height, compact = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const gradientId = useRef(`weight-area-${++gradientSeq}`).current;
 
   useEffect(() => {
     const el = ref.current;
@@ -49,39 +69,38 @@ export function WeightChart({ entries, measure, height, compact = false }: Props
 
   const left = compact ? 0 : LABEL_WIDTH;
   const bottom = compact ? 0 : DATE_HEIGHT;
+  // The full chart keeps room above the top point for the latest-value label.
+  const top = compact ? 0 : 14;
   const areaWidth = Math.max(0, width - left);
-  const areaHeight = Math.max(0, height - bottom);
-  const pad = compact ? 4 : 6;
+  const areaHeight = Math.max(0, height - bottom - top);
+  const pad = compact ? 4 : 8;
   const { points, min, max } = chartPoints(entries, measure, {
     width: areaWidth,
     height: areaHeight,
     pad,
   });
 
-  // chartPoints pads min/max for the scale; the labels show the real values.
-  const values = points.map(point =>
-    measure === "weight" ? point.entry.weightKg : (point.entry.waistCm as number),
-  );
-  const lowest = values.length ? Math.min(...values) : 0;
-  const highest = values.length ? Math.max(...values) : 0;
+  const valueOf = (entry: WeightEntry) =>
+    measure === "weight" ? entry.weightKg : (entry.waistCm as number);
   const yOf = (value: number) =>
     pad + ((max - value) / (max - min)) * (areaHeight - 2 * pad);
-  // Close values would print one label over the other; they are pushed apart
-  // around their midpoint instead (still level with their points as near as
-  // that allows).
-  let highY = yOf(highest);
-  let lowY = yOf(lowest);
-  if (lowY - highY < VALUE_LABEL_GAP) {
-    const middle = (highY + lowY) / 2;
-    highY = middle - VALUE_LABEL_GAP / 2;
-    lowY = middle + VALUE_LABEL_GAP / 2;
-  }
-  // Too narrow for both dates: only the latest one shows.
   const lastPoint = points[points.length - 1];
+  const firstPoint = points[0];
+  // Too narrow for both dates: only the latest one shows.
   const bothDates =
-    points.length > 1 && lastPoint.x - points[0].x >= DATE_LABELS_WIDTH;
+    points.length > 1 && lastPoint.x - firstPoint.x >= DATE_LABELS_WIDTH;
   const unit = measure === "weight" ? "kg" : "cm";
   const label = measure === "weight" ? "Kilo grafiği" : "Bel grafiği";
+  const line = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const area =
+    points.length > 1
+      ? `M${firstPoint.x.toFixed(1)},${areaHeight} L${line.replaceAll(" ", " L")} L${lastPoint.x.toFixed(1)},${areaHeight} Z`
+      : "";
+  const showDots = !compact && points.length <= MAX_DOTS;
+  // The latest-value label sits above its point, kept inside the chart.
+  const lastLabel = lastPoint ? `${formatMeasure(valueOf(lastPoint.entry))} ${unit}` : "";
+  const lastAnchor =
+    !lastPoint ? "middle" : lastPoint.x > areaWidth - 28 ? "end" : lastPoint.x < 28 ? "start" : "middle";
 
   return (
     <div ref={ref} className="w-full" style={{ height }}>
@@ -93,29 +112,46 @@ export function WeightChart({ entries, measure, height, compact = false }: Props
           role="img"
           aria-label={label}
           className="block overflow-visible">
+          <defs>
+            <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-signal)" stopOpacity={compact ? 0.22 : 0.18} />
+              <stop offset="100%" stopColor="var(--color-signal)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
           {!compact && (
             <g className="fill-muted-foreground text-[10px]">
-              <text x={0} y={highY} dominantBaseline="middle">
-                {`${formatMeasure(highest)} ${unit}`}
-              </text>
-              {lowest !== highest && (
-                <text x={0} y={lowY} dominantBaseline="middle">
-                  {`${formatMeasure(lowest)} ${unit}`}
-                </text>
-              )}
+              {ticks(min, max).map(value => (
+                <g key={value}>
+                  <line
+                    x1={left}
+                    x2={width}
+                    y1={top + yOf(value)}
+                    y2={top + yOf(value)}
+                    className="stroke-border"
+                    strokeWidth={1}
+                    strokeDasharray="3 4"
+                  />
+                  <text x={left - 8} y={top + yOf(value)} textAnchor="end" dominantBaseline="middle">
+                    {formatMeasure(value)}
+                  </text>
+                </g>
+              ))}
               {(points.length === 1 || bothDates) && (
-                <text x={left + points[0].x} y={height - 2} textAnchor={points.length > 1 ? "start" : "middle"}>
-                  {formatDay(points[0].entry.measuredOn)}
+                <text
+                  x={left + firstPoint.x}
+                  y={height - 3}
+                  textAnchor={points.length > 1 ? "start" : "middle"}>
+                  {formatDay(firstPoint.entry.measuredOn)}
                 </text>
               )}
               {points.length > 1 && (
-                <text x={left + lastPoint.x} y={height - 2} textAnchor="end">
+                <text x={left + lastPoint.x} y={height - 3} textAnchor="end">
                   {formatDay(lastPoint.entry.measuredOn)}
                 </text>
               )}
             </g>
           )}
-          <g transform={`translate(${left} 0)`} className="text-signal">
+          <g transform={`translate(${left} ${top})`} className="text-signal">
             {!compact && (
               <line
                 x1={0}
@@ -126,25 +162,48 @@ export function WeightChart({ entries, measure, height, compact = false }: Props
                 strokeWidth={1}
               />
             )}
+            {area && <path d={area} fill={`url(#${gradientId})`} />}
             {points.length > 1 && (
               <polyline
-                points={points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
+                points={line}
                 fill="none"
                 stroke="currentColor"
-                strokeWidth={compact ? 1.5 : 2}
+                strokeWidth={compact ? 1.75 : 2}
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
             )}
-            {points.map(p => (
-              <circle
-                key={p.entry.id}
-                cx={p.x}
-                cy={p.y}
-                r={compact ? 2 : 3}
-                fill="currentColor"
-              />
-            ))}
+            {showDots &&
+              points.slice(0, -1).map(p => (
+                <circle
+                  key={p.entry.id}
+                  cx={p.x}
+                  cy={p.y}
+                  r={2.5}
+                  className="fill-card"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                />
+              ))}
+            {/* The latest measurement: a soft halo around a solid dot. */}
+            <circle cx={lastPoint.x} cy={lastPoint.y} r={compact ? 5 : 7} fill="currentColor" opacity={0.18} />
+            <circle
+              cx={lastPoint.x}
+              cy={lastPoint.y}
+              r={compact ? 2.75 : 3.5}
+              fill="currentColor"
+              className="stroke-card"
+              strokeWidth={1.5}
+            />
+            {!compact && (
+              <text
+                x={lastPoint.x}
+                y={lastPoint.y - 11}
+                textAnchor={lastAnchor}
+                className="fill-foreground text-[11px] font-semibold">
+                {lastLabel}
+              </text>
+            )}
           </g>
         </svg>
       )}

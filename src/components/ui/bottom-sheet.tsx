@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ComponentChildren } from "preact";
 import { X } from "lucide-react";
 import { SheetDragHandle } from "@/components/ui/sheet-drag-handle";
@@ -28,18 +29,37 @@ type Props = {
 //    plus a `min-h-0 overflow-y-auto` results list then squeezes the list —
 //    not the search field — to fit. Without visualViewport support the vars
 //    are unset and this degrades to the old full-viewport overlay.
+// The close button, the backdrop and Escape slide the sheet out (and fade the
+// backdrop) before it unmounts, the same 200ms the swipe dismiss uses; before,
+// only the swipe animated and the others made it vanish.
+const CLOSE_MS = 200;
+
 export function BottomSheet({ title, titleId, onClose, children }: Props) {
   const { sheetRef, dragY, isDragging } = useSwipeToDismiss(onClose);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  function requestClose() {
+    if (closeTimer.current !== undefined) return;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => onCloseRef.current(), CLOSE_MS);
+  }
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") requestClose();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
-  return (
+  // Portaled to <body>: <main> carries a view-transition-name (the page
+  // transition), which makes it its own stacking context, so a sheet rendered
+  // inside it sat under the bottom nav, cut off at the bottom.
+  return createPortal(
     <div
       className="fixed inset-x-0 top-0 z-50 flex items-end"
       style={{
@@ -49,16 +69,16 @@ export function BottomSheet({ title, titleId, onClose, children }: Props) {
       <button
         type="button"
         aria-label="Kapat"
-        onClick={onClose}
-        className="absolute inset-0 touch-none bg-black/50 transition-opacity duration-200 starting:opacity-0"
+        onClick={requestClose}
+        className={`absolute inset-0 touch-none bg-black/50 transition-opacity duration-200 starting:opacity-0 ${closing ? "pointer-events-none opacity-0" : ""}`}
       />
       <div
         ref={sheetRef as never}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
-        className={`relative z-10 flex max-h-[calc(100%-1rem)] w-full flex-col rounded-t-2xl border border-border bg-card p-5 pt-2 ease-out starting:translate-y-full ${isDragging ? "" : "transition-transform duration-200"}`}>
+        style={!closing && dragY ? { transform: `translateY(${dragY}px)` } : undefined}
+        className={`relative z-10 flex max-h-[calc(100%-1rem)] w-full flex-col rounded-t-2xl border border-border bg-card p-5 pt-2 starting:translate-y-full ${isDragging ? "" : "transition-transform duration-200"} ${closing ? "pointer-events-none translate-y-full ease-in" : "ease-out"}`}>
         <SheetDragHandle />
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <h2 id={titleId} className="text-lg font-semibold text-foreground">
@@ -67,7 +87,7 @@ export function BottomSheet({ title, titleId, onClose, children }: Props) {
           <button
             type="button"
             data-sheet-no-drag
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Kapat"
             className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent active:bg-accent hover:text-foreground active:text-foreground">
             <X className="size-5" />
@@ -75,6 +95,7 @@ export function BottomSheet({ title, titleId, onClose, children }: Props) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
