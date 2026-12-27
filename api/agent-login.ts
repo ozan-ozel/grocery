@@ -1,57 +1,59 @@
 // api/agent-login.ts
 //
-// Two-step, short-lived login for QA/test agents, without touching real
-// Google or a permanently-valid shared secret:
+// Signs a QA/test agent in without real Google:
 //
-//   POST /api/agent-login?_action=mint    (server-to-server only, never
-//     called from a browser — gated by AGENT_LOGIN_SECRET) -> mints a
-//     random token, stores its SHA-256 hash with a 10-minute expiry, and
-//     returns the raw token exactly once.
-//   GET  /api/agent-login?_action=redeem&token=<token>  (the URL the agent
-//     actually navigates to) -> single use, checked against expiry, mints
-//     a real Supabase session cookie via the Admin API magic-link dance
-//     (Admin API generateLink + verifyOtp).
+//   GET /api/agent-login?_action=login[&email=x@local.dev][&returnTo=/path]
+//     -> a real Supabase session cookie (Admin API generateLink + verifyOtp).
+//   GET /api/agent-login?_debug=1 -> { "ready": boolean }, nothing else.
 //
-// Gates, independent of each other:
-//   1. AGENT_LOGIN_SECRET must be set, and the mint call's
-//      x-agent-login-secret header must match it (timing-safe compare).
-//   2. AGENT_LOGIN_ENABLED must be the literal string "true" for this
-//      endpoint to do anything AT ALL in production
-//      (process.env.VERCEL_ENV === "production"). This endpoint is not
-//      hard-blocked in prod: it is meant to also run against the deployed
-//      app for live agent testing —
-//      so production access is opt-in via this flag, not unconditionally
-//      open. Never set AGENT_LOGIN_ENABLED in production unless the repo
-//      owner has explicitly decided agents may log in to the live site.
-//      This gate is checked before every route below, including `?_debug=1`
-//      (which answers only `{ "ready": boolean }`, nothing about the env).
-// Every minted token is single-use (used_at stamped on redeem) and expires
-// 10 minutes after minting, enforced server-side against agent_login_tokens.
+// There is no secret, so the limits below are the whole protection. Each one is
+// enforced here, not by a script:
+//   1. Only *@local.dev accounts. No request can name a real one.
+//   2. Never on a Vercel deployment. There is no flag to turn it on there.
+//   3. Only from this computer: every host and client address the request
+//      carries must be loopback. That refuses the ngrok tunnel used for phone
+//      testing, which publishes the same local server.
+//   4. Not from another website's page (Sec-Fetch-Site).
+// Every refusal is a plain 404.
 
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 
-const TOKEN_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_AGENT_EMAIL = "agent@local.dev";
+const AGENT_EMAIL_RE = /^[a-z0-9._+-]{1,64}@local\.dev$/;
 
-function isProd(): boolean {
-  return process.env.VERCEL_ENV === "production";
+// `vercel dev` runs functions with VERCEL_ENV "development" (or unset).
+function isDeployed(): boolean {
+  const env = process.env.VERCEL_ENV;
+  return Boolean(env && env !== "development") || Boolean(process.env.VERCEL_DEPLOYMENT_ID);
 }
 
-function prodEnabled(): boolean {
-  return process.env.AGENT_LOGIN_ENABLED === "true";
+function isLoopbackHost(host: string): boolean {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host.trim());
 }
 
-function secretMatches(provided: string | null, expected: string): boolean {
-  if (!provided) return false;
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+function isLoopbackAddress(address: string): boolean {
+  return /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)$/i.test(address.trim());
 }
 
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
+// A header may list several hops; all of them must pass.
+function headerPasses(request: Request, name: string, test: (part: string) => boolean): boolean {
+  const value = request.headers.get(name);
+  return value === null || value.split(",").every(test);
+}
+
+function isFromThisComputer(request: Request): boolean {
+  return (
+    isLoopbackHost(new URL(request.url).host) &&
+    ["host", "x-forwarded-host", "x-original-host"].every((h) =>
+      headerPasses(request, h, isLoopbackHost),
+    ) &&
+    ["x-forwarded-for", "x-real-ip", "x-vercel-forwarded-for"].every((h) =>
+      headerPasses(request, h, isLoopbackAddress),
+    ) &&
+    !["cross-site", "same-site"].includes(request.headers.get("sec-fetch-site") ?? "")
+  );
 }
 
 function notFound(): Response {
@@ -81,96 +83,37 @@ function testAppUserId(email: string): string {
   return `agent-${createHash("sha256").update(email).digest("hex").slice(0, 32)}`;
 }
 
-// True only when everything mint + redeem need is configured. Deliberately a
-// single boolean: `_debug=1` must not reveal which var is missing, any value's
-// length, or any other environment detail.
+// A single boolean on purpose: `_debug=1` must not say which var is missing.
 function isReady(): boolean {
   return Boolean(
-    process.env.AGENT_LOGIN_SECRET &&
-      process.env.SUPABASE_URL &&
-      process.env.SUPABASE_ANON_KEY &&
-      process.env.SUPABASE_SECRET_KEY,
+    process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY && process.env.SUPABASE_SECRET_KEY,
   );
 }
 
 export default {
   async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-    // The production gate runs first, before anything else (including _debug):
-    // nothing here is reachable in production unless AGENT_LOGIN_ENABLED is "true".
-    if (isProd() && !prodEnabled()) return notFound();
+    if (isDeployed() || !isFromThisComputer(request)) return notFound();
+    if (request.method !== "GET") return notFound();
 
+    const url = new URL(request.url);
     if (url.searchParams.get("_debug") === "1") {
       return new Response(JSON.stringify({ ready: isReady() }), {
         headers: { "content-type": "application/json" },
       });
     }
-
-    const action = url.searchParams.get("_action");
-    if (action === "mint" && request.method === "POST") return handleMint(request);
-    if (action === "redeem" && request.method === "GET") return handleRedeem(request, url);
+    if (url.searchParams.get("_action") === "login") return handleLogin(url);
     return notFound();
   },
 };
 
-async function handleMint(request: Request): Promise<Response> {
-  const secret = process.env.AGENT_LOGIN_SECRET;
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SECRET_KEY;
-  if (!secret || !supabaseUrl || !serviceKey) return notFound();
-
-  if (!secretMatches(request.headers.get("x-agent-login-secret"), secret)) {
-    return notFound();
-  }
-
-  let body: { email?: unknown } = {};
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    // No body is fine — falls back to DEFAULT_AGENT_EMAIL.
-  }
-  const email =
-    typeof body.email === "string" && body.email.trim()
-      ? body.email.trim().toLowerCase()
-      : DEFAULT_AGENT_EMAIL;
-
-  const token = randomBytes(32).toString("hex");
-  const tokenHash = hashToken(token);
-  const expiresAt = new Date(Date.now() + TOKEN_TTL_MS).toISOString();
-
-  const base = `${supabaseUrl.replace(/\/$/, "")}/rest/v1`;
-  const res = await fetch(`${base}/agent_login_tokens`, {
-    method: "POST",
-    headers: {
-      apikey: serviceKey,
-      authorization: `Bearer ${serviceKey}`,
-      "content-type": "application/json",
-      prefer: "return=minimal",
-    },
-    body: JSON.stringify({ token_hash: tokenHash, email, expires_at: expiresAt }),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    return errorResponse(`failed to store token: ${text}`, 502);
-  }
-
-  const requestUrl = new URL(request.url);
-  const redeemUrl = `${requestUrl.origin}/api/agent-login?_action=redeem&token=${token}`;
-  return new Response(JSON.stringify({ token, redeemUrl, expiresAt }), {
-    status: 201,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-async function handleRedeem(request: Request, url: URL): Promise<Response> {
+async function handleLogin(url: URL): Promise<Response> {
   const supabaseUrl = process.env.SUPABASE_URL;
   const anonKey = process.env.SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SECRET_KEY;
   if (!supabaseUrl || !anonKey || !serviceKey) return notFound();
 
-  const rawToken = url.searchParams.get("token");
-  if (!rawToken) return errorResponse("expected ?token=<token>", 400);
-  const tokenHash = hashToken(rawToken);
+  const email = (url.searchParams.get("email") ?? DEFAULT_AGENT_EMAIL).trim().toLowerCase();
+  if (!AGENT_EMAIL_RE.test(email)) return notFound();
   const returnTo = sameOriginReturnTo(url.searchParams.get("returnTo"), url);
 
   const base = `${supabaseUrl.replace(/\/$/, "")}/rest/v1`;
@@ -181,39 +124,6 @@ async function handleRedeem(request: Request, url: URL): Promise<Response> {
     "content-type": "application/json",
   };
 
-  const lookupRes = await fetch(
-    `${base}/agent_login_tokens?token_hash=eq.${encodeURIComponent(tokenHash)}&select=id,email,expires_at,used_at`,
-    { headers: serviceHeaders },
-  );
-  if (!lookupRes.ok) return errorResponse("token lookup failed", 502);
-  const rows = (await lookupRes.json()) as {
-    id: string;
-    email: string;
-    expires_at: string;
-    used_at: string | null;
-  }[];
-  const row = rows[0];
-  if (!row) return notFound();
-  if (row.used_at) return errorResponse("token already used", 410);
-  if (new Date(row.expires_at).getTime() < Date.now()) {
-    return errorResponse("token expired", 410);
-  }
-
-  // Mark used before minting the session so a retried/duplicated request
-  // can't redeem the same token twice even under a race.
-  const markUsedRes = await fetch(
-    `${base}/agent_login_tokens?id=eq.${encodeURIComponent(row.id)}&used_at=is.null`,
-    {
-      method: "PATCH",
-      headers: { ...serviceHeaders, prefer: "return=representation" },
-      body: JSON.stringify({ used_at: new Date().toISOString() }),
-    },
-  );
-  if (!markUsedRes.ok) return errorResponse("failed to consume token", 502);
-  const markedRows = (await markUsedRes.json()) as unknown[];
-  if (markedRows.length === 0) return errorResponse("token already used", 410);
-
-  const email = row.email;
   const admin = createClient(supabaseUrl, serviceKey);
 
   let supabaseUid: string;

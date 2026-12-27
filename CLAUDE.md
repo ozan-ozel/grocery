@@ -259,16 +259,18 @@ Claude never runs it (see "Secrets and environment files" above). Procedure and 
 
 ## Agent sessions and browser QA
 
-Driving the app in a browser is allowed only through the split agent-session flow; the full procedure, the
+Driving the app in a browser is allowed only through the agent-session flow; the full procedure, the
 `.vercelignore` mechanics and troubleshooting are in [docs/operations.md](docs/operations.md) § Agent sessions.
 
 - Plain Playwright tools first (`navigate` / `click` / `snapshot` / `screenshot` / read-only `evaluate`);
   `browser_run_code_unsafe` only when nothing else fits.
-- Sign in only through `agent-login` mint/redeem against the local `npm run vercel:dev`. **Claude** runs
-  `npm run agent-session -- up | down | status` (secret-free; it may start `vercel:dev` this way when a task needs
-  it); **the developer** runs `npm run agent-mint` in their own terminal and pastes the redeem URL. Claude never
-  reads `.env` / `.env.local`, never sees, generates, writes, prints, copies or compares the secret, and never uses
-  `node --env-file` (see "Secrets and environment files" above). The developer rotates the secret by hand.
+- Sign in only through `agent-login` against the local `npm run vercel:dev`: Claude runs
+  `npm run agent-session -- up | down | status` (it may start `vercel:dev` this way when a task needs it), then opens
+  `http://localhost:3000/api/agent-login?_action=login[&email=x@local.dev]` in the test browser. It needs no secret
+  and no developer step (owner decision 2026-12-27), because the endpoint itself signs in only `*@local.dev` test
+  accounts, only from this computer (requests through ngrok get a 404), and never on a deployment. **Never loosen
+  those three limits** without the owner's explicit go-ahead. The secrets boundary above is unchanged: Claude never
+  reads `.env` / `.env.local` and never uses `node --env-file`.
 - Check `:3000` first: if it answers, reuse it and never start a second dev server on top of it. A server Claude did
   not start is never stopped or restarted without the developer's explicit go-ahead (it may be their live session,
   possibly behind ngrok for phone testing); find the exact process listening on `:3000` rather than sweeping
@@ -278,7 +280,7 @@ Driving the app in a browser is allowed only through the split agent-session flo
   temporarily. **SYNC** (§ Git shorthand, check 5) must flag a diff that still has the line commented out or a
   `#AGENT-SESSION-TEMP#` marker in `.vercelignore` — deploying with it pushes 13+ functions and fails the Hobby
   limit (or ships the login endpoint).
-- Leave the test account as found; use a throwaway account (`agent-mint --email x@local.dev`) for anything
+- Leave the test account as found; use a throwaway account (`&email=x@local.dev`) for anything
   destructive such as `/api/auth-delete-account`; keep screenshots out of the repo root.
 - **MOBILEUP** / **MOBILEDOWN** — phone-testing shorthand (not a git operation, doesn't commit/merge/push).
   **MOBILEUP:** start (or reuse) the local dev server via `agent-session up`, then start (or reuse) an
@@ -290,8 +292,8 @@ Driving the app in a browser is allowed only through the split agent-session flo
   `npm run agent-session -- down`, in that order. Full procedure: [docs/operations.md](docs/operations.md) §
   Agent sessions and browser QA → Phone testing through ngrok.
 - **QATEST** — one-off live browser verification shorthand (not a git operation, doesn't commit/merge/push). Runs
-  the mint/redeem + Playwright flow above against a specific change: `agent-session up`, developer mints and
-  pastes the redeem URL, Claude drives the isolated Playwright browser through the flow under test and reports
+  the login + Playwright flow above against a specific change: `agent-session up`, Claude signs the test account in
+  and drives the isolated Playwright browser through the flow under test and reports
   findings, then `browser_close` + `agent-session down`. Use when the user wants a change checked live rather than
   by code review alone. Full procedure: [docs/operations.md](docs/operations.md) § Agent sessions and browser QA
   → `QATEST` — live browser verification shorthand.

@@ -77,7 +77,7 @@ Each is explained in the section named; break one only deliberately.
    keyed by that user so account changes cannot reuse another account's in-memory profile.
 9. **The project is at the 12-function Hobby limit**; new endpoints must fit an existing function or displace one —
    [operations.md](operations.md) § Deployment.
-10. **`agent-login` is local-only by deployment** and is never merged into a deployed function —
+10. **`agent-login` is local-only, by its own checks and by deployment**, and is never merged into a deployed function —
     [operations.md](operations.md) § Environment.
 11. **The secrets boundary** (what Claude may never touch) lives in `CLAUDE.md`.
 
@@ -303,7 +303,7 @@ read the migration that creates or alters the table.
 | `app_private.nutrition_polish_20261029_backup` | `29` | RLS on, no policy; all grants revoked | none (rollback snapshot + applied marker) |
 | `app_users` | `03` | RLS on, no policy (service role only) | `lib/auth.ts`, `auth-google.ts` |
 | `auth_user_map` | `19` | RLS on, no policy (service role only) | `lib/auth.ts` |
-| `agent_login_tokens` | `25` | RLS on, no policy (service role only) | `agent-login.ts` (local-only) |
+| `agent_login_tokens` | `25` | RLS on, no policy (service role only) | none since 2026-12-27 (`agent-login` no longer uses tokens) |
 | `account_deletion_feedback` | `27` | RLS on, no policy (service role only) | `auth-delete-account.ts` |
 | `hidden_households` | `04`; FK index `23`; **dropped in `26`** | — | none |
 
@@ -757,8 +757,8 @@ _Verified against code: 2026-09-21 @ 6f93963 (grep of service-role use)._
   login endpoints. Adding a service-role call is a security-relevant change — say why in the function's header.
 - **Admin surface:** only `PUT /api/nutrition`, gated by `ADMIN_EMAILS` (fail-closed). The hidden Settings modal that
   calls it is a convenience, not the boundary.
-- **Local-only login:** `agent-login` mints a session for a bounded window and exists only in local sessions;
-  procedures and the never-merge rule are in [operations.md](operations.md).
+- **Local-only login:** `agent-login` needs no secret, so its limits are the protection: `*@local.dev` accounts only,
+  loopback requests only, never on a deployment; procedures and the never-merge rule are in [operations.md](operations.md).
 - **Response headers:** `vercel.json` `headers` sets, on every route, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, a `Permissions-Policy` denying
   camera/microphone/geolocation/payment/usb, and HSTS (`max-age=63072000; includeSubDomains`). The CSP is

@@ -12,7 +12,6 @@ shown.
 | Step | Developer (own terminal) | Claude |
 | --- | --- | --- |
 | Generate, rotate and copy secrets; copy `.env.local` → `.env` | ✅ always | ❌ never |
-| `npm run agent-mint` (needs the secret at a masked prompt) | ✅ only the developer | ❌ never |
 | `npm run agent-session -- up \| down \| status` | ✅ | ✅ when a task needs a local server |
 | Browser QA with Playwright against the local server | — | ✅ via the agent-session flow only (§5) |
 | `npm run build` (`tsc -b` + `vite build`) | ✅ | ✅ |
@@ -33,7 +32,6 @@ npm run vercel:dev   # vercel dev — the real local stack: Vite + every api/*.t
 npm run deploy       # scripts/deploy.mjs — preview deploy (throwaway URL), manual
 npm run deploy:prod  # scripts/deploy.mjs --prod — production deploy, manual (add --dry-run to print the command)
 npm run agent-session -- up | down | status   # §5
-npm run agent-mint                            # §5, developer only
 npm run kill-ports                            # developer only, see below
 ```
 
@@ -56,8 +54,7 @@ ports (`agent-session` enforces this by PID + process start time).
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY` | Vercel project settings (production); locally the linked project's Development vars or the repo-root `.env` (§3.2) | Server-only. The frontend bundle never receives Supabase or Google credentials directly |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Same as above | This app's own Google OAuth client; how it is used is in [architecture.md](architecture.md) § Auth & session |
 | `ADMIN_EMAILS` | Same as above | Comma-separated, case-insensitive; who may write the global nutrition table (§3.4) |
-| `AGENT_LOGIN_SECRET` | **Local only** — the repo-root `.env`; deliberately **not** in Vercel Development, never add it there | Gates `agent-login`'s mint step (§3.5) |
-| `AGENT_LOGIN_ENABLED` | Would be a Vercel production var; **do not set** without an explicit go-ahead | §3.5 |
+| `AGENT_LOGIN_SECRET`, `AGENT_LOGIN_ENABLED` | **Removed 2026-12-27** — nothing reads them; the developer can delete them from the local env files | §3.5 |
 | `USDA_API_KEY` | `.env.local`, for the one-off scripts only | Listed in `.env.local.example` |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_AUTH_ENABLED` | **Removed** — nothing reads them; delete from Vercel if still set | §7 |
 
@@ -71,9 +68,8 @@ functions also need.
 env loader only looks at `.env` / `.env.build`; without a `.env` it falls back to the linked project's Development
 vars pulled from Vercel). A non-empty `.env` replaces that Development set entirely — it does not merge — so it
 must contain every var the functions need (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, plus `AGENT_LOGIN_SECRET`, and `ADMIN_EMAILS` if used), and `vercel
-dev` then talks to whichever Supabase project `.env` points at. `AGENT_LOGIN_SECRET` is local-only: it is
-deliberately **not** in Vercel Development and must not be added there. `.env.local` remains the developer-managed
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `ADMIN_EMAILS` if used), and `vercel
+dev` then talks to whichever Supabase project `.env` points at. `.env.local` remains the developer-managed
 source of truth (it is also what the one-off seeding scripts load via `--env-file`); the developer copies it to
 `.env` by hand when needed for the local agent-session workflow (`Copy-Item .env.local .env -Force`, in their own
 terminal). `.env` is covered by `.gitignore` (`.env*`) and `.vercelignore`, so it is neither committed nor
@@ -103,27 +99,22 @@ Comma-separated, case-insensitive; lists the accounts allowed to write the globa
 ignores) for local dev and with `vercel env add ADMIN_EMAILS production` for the deployed app; with it unset,
 nobody can write. Use the email the account actually signs in with (Google).
 
-### 3.5 `AGENT_LOGIN_SECRET` / `AGENT_LOGIN_ENABLED`
+### 3.5 `agent-login` (test sign-in)
 
-These enable `api/agent-login.ts` — a separate, two-step mint/redeem flow (`?_action=mint` then `?_action=redeem`)
-that gives a QA/CI agent a real, working Supabase session for a bounded 10-minute, single-use window, without a
-permanently-valid shared secret sitting in the app's auth surface. `AGENT_LOGIN_SECRET` gates the mint call (sent
-as the `x-agent-login-secret` header on a server-to-server `POST`, never from a browser, and never sent to the
-client bundle) and is compared with `timingSafeEqual`. This endpoint is not hard-blocked in production by its own
-code — `AGENT_LOGIN_ENABLED` must be the literal string `"true"` for it to do anything at all when `VERCEL_ENV ===
-"production"`. **Only set `AGENT_LOGIN_ENABLED=true` in the production Vercel project after an explicit go-ahead
-from the repo owner** (see Task 4 of
-[the agent-test-login plan](superpowers/plans/2026-09-12-agent-test-login.md)).
+`GET /api/agent-login?_action=login` gives a QA agent a real Supabase session for a test account (default
+`agent@local.dev`, or `&email=x@local.dev`) and redirects to `returnTo` (same origin only). It needs no secret, so its
+limits, all enforced in `api/agent-login.ts`, are the whole protection:
 
-That production gate runs before every route, including `GET ?_debug=1` — the readiness probe never bypasses it.
-`_debug=1` answers only `{ "ready": boolean }` (true when the secret and the three Supabase vars are all present);
-it deliberately reports no env-key names, counts or value lengths.
+- **Only `*@local.dev` accounts.** No request can sign in to a real one.
+- **Never on a deployment:** it answers 404 whenever `VERCEL_ENV` is anything but `development`. No flag turns it on.
+- **Only from this computer:** every host and client address the request carries must be loopback, so the ngrok tunnel
+  used for phone testing, and other machines on the network, get a 404. Pages of other websites are refused too.
 
-**It is currently local-only by deployment, not by code.** `.vercelignore` lists `api/agent-login.ts` (commit
-`48078cb`, to stay within the 12-function Hobby limit), so it is in **no** deployment — Preview included — and the
-env-var gate above never even comes into play. Merging it into a deployed function instead would put a
-mint-a-session-for-any-email endpoint on production behind a single env flag, which is why the `.vercelignore` +
-local-session procedure (§4–§5) was chosen over that. **Never merge `agent-login` into a deployed function.**
+`_debug=1` has the same limits and answers only `{ "ready": boolean }` (the three Supabase vars are present).
+`.vercelignore` also keeps the file out of every deployment (12-function limit, §4). **Never merge `agent-login` into a
+deployed function.** Until 2026-12-27 sign-in was a mint/redeem pair behind `AGENT_LOGIN_SECRET`, which the developer
+typed by hand; the owner replaced it because the secret guarded an endpoint that could open any account, and it no
+longer can. Table `agent_login_tokens` (migration 25) is unused since then.
 
 ## 4. `.vercelignore`
 
@@ -149,29 +140,22 @@ and `api/agent-login.ts`.
 
 ## 5. Agent sessions and browser QA
 
-`POST ?_action=mint` requires the caller to present `AGENT_LOGIN_SECRET`, and Claude Code (and anything it
-launches) must never hold it: it never reads `.env` / `.env.local`, never generates, writes, prints, copies or
-compares the value, and never uses `node --env-file`; the developer rotates the secret by hand. So the flow is
-split by who may know the secret (record:
-[2026-09-20-04](session-checkpoints/2026-09-20-04-agent-login-debug-gate-and-secret-rotation.md)):
+Claude can do the whole flow. The endpoint's own limits (§3.5) are what keep it to test accounts.
 
 0. **Prerequisite (developer, own terminal):** the repo-root `.env` must be current — a copy of `.env.local`
    holding the full var set (§3.2). `agent-session` never reads or writes it.
-1. **Claude** runs `npm run agent-session -- up` — starts the local server (or reuses one that already answers
-   `{"ready":true}`) and temporarily comments the `.vercelignore` line out. It refuses, touching nothing, if `:3000`
-   is held by a server without the endpoint, and never stops a process it did not start.
-2. **The developer** runs `npm run agent-mint [-- --email x@local.dev]` in their own terminal — masked prompt for
-   the secret, never through Claude Code — and pastes the printed redeem URL (a single-use, 10-minute bearer
-   token) to Claude.
-3. **Claude** opens the URL once in the isolated in-memory Playwright browser (no storage-state file, no cookies
-   on disk; `browser_close` discards the session) and tests.
-4. **Claude** runs `npm run agent-session -- down`, which restores the line and stops only the server it started.
+1. `npm run agent-session -- up` — starts the local server (or reuses one that already answers `{"ready":true}`) and
+   temporarily comments the `.vercelignore` line out. It refuses, touching nothing, if `:3000` is held by a server
+   without the endpoint, and never stops a process it did not start.
+2. Open `http://localhost:3000/api/agent-login?_action=login` in the isolated in-memory Playwright browser (no
+   storage-state file, no cookies on disk; `browser_close` discards the session) and test.
+3. `npm run agent-session -- down`, which restores the line and stops only the server it started.
 
 Details:
 
 - `npm run agent-session -- up | down | status` ([scripts/agent-session.ps1](../scripts/agent-session.ps1); Claude
   may run it) manages the server lifecycle and the temporary `.vercelignore` edit, and is secret-free by
-  construction (no environment file, no secret, no token minting). `up` probes `:3000` first: a foreign server
+  construction (no environment file, no secret, no sign-in). `up` probes `:3000` first: a foreign server
   that already answers `{"ready":true}` is reused untouched; a foreign server without the endpoint is refused and
   nothing is modified — it never stops, restarts or takes over a process it did not start. Otherwise it runs a
   transaction: state file first (`%LOCALAPPDATA%\grocery-agent-session\`, outside the repo), then a byte-exact,
@@ -180,17 +164,7 @@ Details:
   failure rolls back the edit, the owned processes and the state. `down` restores the line first, stops only
   processes whose PID *and* start time still match, and deletes state and logs. A running `vercel dev` can hold
   `.vercelignore` open, so when that first restore fails (`File.Replace`: file in use) `down` retries it for up to
-  5 s after the server has stopped and reports `restored (after the server stopped)`. The server logs are never printed
-  (a redeem request URL carries the token).
-- `npm run agent-mint` ([scripts/agent-mint.mjs](../scripts/agent-mint.mjs); **the developer runs it in their own
-  terminal, never through Claude Code**) asks for the secret at a masked TTY prompt (it refuses without a TTY),
-  sends it only as the `x-agent-login-secret` header to `http://localhost:3000` (hard-coded, redirects never
-  followed, loopback-only name resolution), and prints only the redeem URL on stdout; failures print a fixed
-  message with an HTTP status at most. It reads no file and no environment variable and writes nothing.
-- The redeem URL is a bearer credential (single-use, 10 minutes, hash-only at rest).
-- **The `*@local.dev` email check in `agent-mint` is a script-side safety guard only, not an authentication
-  boundary.** The endpoint itself still mints for any email to a caller that knows the secret (deliberately
-  unchanged), so protecting the secret is what protects real accounts.
+  5 s after the server has stopped and reports `restored (after the server stopped)`. The server logs are never printed.
 - `.vercelignore` timing: by default the line stays commented out until `down`. `agent-session up -EarlyRestore`
   restores it right after readiness and re-probes to verify the endpoint survived, rolling back loudly if not.
   Whether a running `vercel dev` keeps its function list when `.vercelignore` changes is **unverified** (the CLI
@@ -200,13 +174,13 @@ Details:
 ### Playwright and dev-server rules
 
 Plain tools first (`navigate` / `click` / `snapshot` / `screenshot` / read-only `evaluate`);
-`browser_run_code_unsafe` only when nothing else fits. Sign in only via the mint/redeem flow above against the
+`browser_run_code_unsafe` only when nothing else fits. Sign in only via the flow above against the
 local `npm run vercel:dev`. Claude may start `npm run vercel:dev` itself, via `agent-session`, when a task needs it.
 Check `:3000` first: if it answers, reuse it and never start a second dev server on top of it; a server Claude did
 not start is never stopped or restarted without the developer's explicit go-ahead (it may be their live session,
 possibly behind ngrok for phone testing); find the exact process listening on `:3000` rather than sweeping ports;
-only stop servers Claude started. Leave the test account as found; use a throwaway account (`agent-mint --email
-x@local.dev`) for anything destructive such as `/api/auth-delete-account`; keep screenshots out of the repo root.
+only stop servers Claude started. Leave the test account as found; use a throwaway account (`&email=x@local.dev`)
+for anything destructive such as `/api/auth-delete-account`; keep screenshots out of the repo root.
 A mocked viewport height is not a real soft keyboard, and desktop Chromium is not iOS Safari — report what was
 verified live versus faked.
 
@@ -242,17 +216,16 @@ tunnel on the free tier, and `agent-session` is secret-free by construction (§5
 ### `QATEST` — live browser verification shorthand
 
 **`QATEST`** (§ Agent sessions and browser QA in `CLAUDE.md`) is the shorthand for a one-off live verification
-pass using the mint/redeem + Playwright flow above (§5), for when the user wants a change checked live in a
+pass using the login + Playwright flow above (§5), for when the user wants a change checked live in a
 browser rather than by static/code review alone:
 
 1. **Claude** runs `npm run agent-session -- up` (or reuses `:3000` if it already answers).
-2. **The developer** runs `npm run agent-mint [-- --email x@local.dev]` in their own terminal and pastes the
-   redeem URL.
-3. **Claude** opens the URL in the isolated Playwright browser and exercises the specific flow(s) under test —
+2. **Claude** signs the test account in (step 2 above) and, in the isolated Playwright browser, exercises the
+   specific flow(s) under test —
    plain tools first (`navigate` / `click` / `snapshot` / `screenshot` / read-only `evaluate`), using a throwaway
    account for anything destructive. Reports findings against what was actually asked, not a general pass over
    the app.
-4. **Claude** closes the browser session (`browser_close` — no persistent storage, so this discards it) and runs
+3. **Claude** closes the browser session (`browser_close` — no persistent storage, so this discards it) and runs
    `npm run agent-session -- down`.
 
 `QATEST` never commits/merges/pushes by itself — it's a verification step, not a git shorthand. Say `QATEST` when
@@ -370,8 +343,7 @@ then seed Supabase with `scripts/upload-nutrition.ts` as above.
 | `/api/agent-login…` returns Vercel's own `NOT_FOUND` locally | The `.vercelignore` line is active (normal) | Claude: `agent-session up` |
 | `_debug=1` answers `{"ready":false}`, or `agent-session up` rolls back | The repo-root `.env` is missing or incomplete (§3.2) | Developer: refresh `.env` from `.env.local` |
 | `agent-session up` refuses | `:3000` is held by a server without the endpoint | Developer decides; Claude never stops a server it did not start |
-| After a secret rotation the mint still fails | The running `vercel dev` still holds the old value | Restart it (Claude only if Claude started it) |
-| `agent-mint` refuses to run | No TTY — it needs a real masked prompt | Developer: run it in their own terminal |
+| `/api/agent-login` answers a plain `not found` | One of its limits refused: not a `*@local.dev` email, not `localhost`, or through ngrok (§3.5) | Claude: open it on `http://localhost:3000` |
 | Stale dev-server ports after a crash | Orphaned process | Developer: `npm run kill-ports` |
 | `.vercelignore` still shows `#AGENT-SESSION-TEMP#` | A session ended without `down` | `agent-session down`; check before any commit or deploy (§4) |
 | Every login fails with an unlisted-redirect error | Supabase Redirect URLs missing this domain (§7) | Developer |
