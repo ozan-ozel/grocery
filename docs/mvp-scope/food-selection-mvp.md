@@ -60,6 +60,9 @@ The same polish also made food-level exclusions follow reviewed duplicate identi
 recorded against a retired duplicate (e.g. `ceviz içi`) still blocks its active twin (`ceviz`), and
 vice versa. See `data/catalog-review-2026-10-29.md`.
 
+The Meal Plan's "Ürünler" sheet, which lists every food, warns about foods excluded as an allergy and asks before adding
+one (2026-12-27); foods with an UNKNOWN class are covered by a general note, so the data gap above still matters there.
+
 It is the same item tracked in `gi-tolerance-mvp.md`, listed here because this is the decision it
 actually belongs to. Do it once.
 
