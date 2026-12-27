@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-27
 **Branch:** `feature/workout-notebook`
-**Status:** merged and deployed 2026-12-27 (`93248f1`); migration 35 applied live; follow-up on
-`feature/workout-set-entry` (last section)
+**Status:** merged and deployed 2026-12-27 (`93248f1`); migration 35 applied live; follow-up (last
+section) merged and deployed the same day (`9516b2d`)
 
 ## Current Objective
 

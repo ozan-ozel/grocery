@@ -8,16 +8,15 @@ architecture document, roadmap, or task archive. The historical record of past s
 
 ## Current Objective
 
-The training notebook is deployed; its follow-up (set entry on the board, narrow lists, two-stage sheet) is built
-and checked locally, not deployed. Checks on a real phone remain.
+The training notebook and its follow-up (set entry on the board, narrow lists, two-stage sheet) are deployed.
+Checks on a real phone remain.
 
 ## Current State
 
-- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `d78dcde`, docs and the Serena removal only since `93248f1` (merge of
-  `feature/workout-notebook`: the training notebook and the secret-free, local-only `agent-login`). Production runs
-  `93248f1` (stamp `93248f1-dirty`, `/api/keep-alive`), which also carries the update badge (`9a2ff1a`). Serena was
+- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `9516b2d` (merge of
+  `feature/workout-set-entry`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
-- **Built 2026-12-27 on `feature/workout-set-entry`, not deployed:** "+ Set" on every card, a first set in
+- **Shipped and deployed 2026-12-27 — set entry on the training board:** "+ Set" on every card, a first set in
   "+ Hareket", narrow lists, a board sheet that closes in two stages, sheet labels tied to their own fields, dark
   native scrollbars. No migration. Checked at phone width with simulated touch.
 - **Shipped and deployed 2026-12-27 — training notebook ("Antrenman defteri"):** training days, moves and dated sets
@@ -59,10 +58,9 @@ and checked locally, not deployed. Checks on a real phone remain.
   into the new version, and closing every tab without "Yenile" also activates the new version on the next open.
 - **QA environment:** nothing running; the 2026-12-27 local session was stopped with `agent-session down` and
   `.vercelignore` is restored (deploy-safe).
-- **Worktree: one exists** — `D:/CodeSpace/grocery.worktrees/simple-test-setup` on `agents/simple-test-setup`
-  (`e999c02`), despite the no-worktrees rule. Not created by these sessions; left for the owner to remove.
-- **Other local branches:** many merged branches remain; left untouched. The remote-only
-  `origin/docs/organize-roadmap-mvp-files` branch remains unexamined.
+- **Branches and worktrees:** cleaned 2026-12-27; no worktree and no merged branch remains. The one leftover is the
+  remote `origin/docs/organize-roadmap-mvp-files`: one unmerged commit (`33c72b8`, another author) that only moves the
+  roadmap/MVP files to `docs/roadmap/`, overtaken by `docs/mvp-scope/`. Deleting it is the owner's call.
 - **Catalog data (shipped earlier):** `supabase/29-nutrition-catalog-polish.sql` is live (103 rows, 98 active, 35
   with allergen mappings); planning macros come from `src/lib/planningMacros.ts`. Evidence:
   [10-29-02](session-checkpoints/2026-10-29-02-catalog-portions-polish.md); data decisions:
@@ -108,8 +106,7 @@ and checked locally, not deployed. Checks on a real phone remain.
 
 ## Next Step
 
-Merge and deploy `feature/workout-set-entry`, then try the notebook on a phone (soft keyboard, iOS Safari, the
-two-stage swipe): only a simulated phone was used.
+Try the notebook on a phone (soft keyboard, iOS Safari, the two-stage swipe): only a simulated phone was used.
 
 Then switch bottom-nav tabs: the page slides in from the new tab's side, the pill lands exactly on each
 tab, and scroll positions come back.
