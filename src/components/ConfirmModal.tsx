@@ -1,6 +1,13 @@
 import { useEffect } from "react";
 import type { ComponentChildren } from "preact";
 import { Button } from "@/components/ui/button";
+import { createPortal } from "react-dom";
+import {
+  OVERLAY_BACKDROP_MOTION,
+  OVERLAY_CARD_MOTION,
+  overlayClosing,
+  useExitTransition,
+} from "@/hooks/useExitTransition";
 
 type Props = {
   title: string;
@@ -36,6 +43,10 @@ export function ConfirmModal({
   confirmDisabled,
   onTop,
 }: Props) {
+  // Cancel paths fade out first; confirm hands straight to the caller, which
+  // may keep the modal up (a pending request) or replace it.
+  const { closing, exit } = useExitTransition();
+  const cancel = () => exit(onCancel);
   useEffect(() => {
     // Window + capture phase runs before every document-level listener, and
     // stopPropagation keeps Escape from also reaching a BottomSheet this modal
@@ -43,13 +54,13 @@ export function ConfirmModal({
     function onKey(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
       e.stopPropagation();
-      onCancel();
+      cancel();
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onCancel]);
 
-  return (
+  return createPortal(
     // Sized to the visual viewport (the vars useVisualViewportVars publishes;
     // they fall back to the full viewport where unset), so a modal with a text
     // field stays centred in the space above the on-screen keyboard instead of
@@ -63,10 +74,11 @@ export function ConfirmModal({
       <button
         type="button"
         aria-label={cancelLabel}
-        onClick={onCancel}
-        className="absolute inset-0 bg-foreground/20"
+        onClick={cancel}
+        className={`absolute inset-0 bg-foreground/20 ${OVERLAY_BACKDROP_MOTION} ${closing ? "opacity-0" : ""}`}
       />
-      <div className="relative z-10 max-h-[calc(100%-2rem)] w-full max-w-[22rem] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-5 shadow-lg">
+      <div
+        className={`relative z-10 max-h-[calc(100%-2rem)] w-full max-w-[22rem] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-5 shadow-lg ${OVERLAY_CARD_MOTION} ${overlayClosing(closing)}`}>
         {eyebrow && (
           <p className="mb-1 text-xs uppercase tracking-widest text-muted-foreground">
             {eyebrow}
@@ -78,7 +90,7 @@ export function ConfirmModal({
         )}
         {children}
         <div className="mt-5 flex justify-end gap-2">
-          <Button type="button" variant="quiet" size="sm" onClick={onCancel}>
+          <Button type="button" variant="quiet" size="sm" onClick={cancel}>
             {cancelLabel}
           </Button>
           <Button
@@ -91,6 +103,7 @@ export function ConfirmModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

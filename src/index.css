@@ -433,7 +433,11 @@
       var(--color-signal) 72%,
       var(--color-signal) 100%
     );
-    animation: gradient-edge-flow 3s linear infinite alternate;
+    /* Four sweeps (≈12s), then it rests on its first frame, the static
+       .gradient-edge look. Infinite, it kept the GPU compositing a layer as
+       tall as the open panel (×2.5 wide) on every frame for as long as the
+       panel stayed open; an even count ends back where it started. */
+    animation: gradient-edge-flow 3s linear 4 alternate;
   }
 
   /* from: pure signal sits at the left corner (matches .gradient-edge's
@@ -454,6 +458,27 @@
     }
   }
 
+}
+
+/* Press feedback for collapsible cards (src/lib/pressFlash.ts): a short
+   signal-tinted glow that fades out. Driven by a data attribute, not a class,
+   so a re-render that rewrites className mid-animation cannot cut it off.
+   The inset shadow tints the surface under the content; the outer one is a
+   thin ring. */
+@keyframes press-flash {
+  0% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--color-signal) 40%, transparent),
+      inset 0 0 0 100vmax color-mix(in oklab, var(--color-signal) 10%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px transparent,
+      inset 0 0 0 100vmax transparent;
+  }
+}
+[data-press-flash] {
+  animation: press-flash 450ms ease-out;
 }
 
 /* Bottom-nav page transition (src/lib/pageTransition.ts). Only <main>

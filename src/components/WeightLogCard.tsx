@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cancelPress, flashPress, pressOnInnerControl } from "@/lib/pressFlash";
 import { Button } from "@/components/ui/button";
 import { WeightChart, formatDay, formatMeasure } from "@/components/WeightChart";
 import { WeightEntrySheet } from "@/components/WeightEntrySheet";
@@ -34,14 +35,16 @@ function dayNumber(date: string): number {
 }
 
 // "Kilo takibi" on Kişisel Plan: the plan's latest entry, the few before it
-// beside a small chart of the last 30 days, and the entry button. Tapping the
-// card opens the history.
+// beside a small chart of the last 30 days, and the entry button. Tapping
+// anywhere on the card (title included) but its own buttons opens the history.
 export function WeightLogCard({ plan, planWeightKg, onMeasured, onEntries }: Props) {
   // null while loading.
   const [entries, setEntries] = useState<WeightEntry[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [sheet, setSheet] = useState<"entry" | "history" | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const historyRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +83,16 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured, onEntries }: Pro
   );
 
   return (
-    <section className="rounded-lg border border-border p-3">
+    <section
+      ref={cardRef as never}
+      className={`rounded-lg border border-border p-3 ${latest ? "cursor-pointer" : ""}`}
+      onPointerDown={event => {
+        if (latest && !pressOnInnerControl(event, historyRef.current)) flashPress(cardRef.current);
+      }}
+      onPointerCancel={() => cancelPress(cardRef.current)}
+      onClick={event => {
+        if (latest && !pressOnInnerControl(event, historyRef.current)) setSheet("history");
+      }}>
       <h2 className="text-sm font-semibold">Kilo takibi</h2>
       {loadFailed ? (
         <p className="mt-2 text-xs text-destructive">
@@ -92,10 +104,12 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured, onEntries }: Pro
       ) : entries === null ? (
         <WeightLogSkeleton />
       ) : latest ? (
+        // The card's own click opens the history; this button is its
+        // keyboard / screen-reader handle.
         <button
+          ref={historyRef}
           type="button"
-          className="mt-2 block w-full rounded-md text-left transition-colors hover:bg-accent/50 active:bg-accent/50"
-          onClick={() => setSheet("history")}>
+          className="mt-2 block w-full rounded-md text-left">
           <p className="text-sm">
             <span className="ledger text-lg font-semibold text-foreground">
               {formatMeasure(latest.weightKg)} kg

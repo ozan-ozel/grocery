@@ -724,6 +724,17 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
   vars that `useVisualViewportVars` publishes from `AppShell`). Give the sheet's scrolling list
   `min-h-0 overflow-y-auto overscroll-contain` so it — not the search field — shrinks under the
   keyboard. For a search whose results render inline below a field, call `useRevealAboveKeyboard`.
+  The sheet is portaled to `<body>`: `<main>` carries `view-transition-name: page`, which makes it its own
+  stacking context, so an overlay rendered inside it sits under the bottom nav. The same holds for
+  `ConfirmModal`, `InfoModal` and `UnsavedChangesDialog`, which portal too. Every close path (X, backdrop,
+  Escape, swipe) slides the sheet out before it unmounts; the modals fade on their cancel paths through
+  `useExitTransition`.
+
+- **Press feedback on collapsible cards** — `flashPress` / `cancelPress` in
+  [src/lib/pressFlash.ts](../src/lib/pressFlash.ts) play the `[data-press-flash]` glow (index.css) on
+  pointerdown and drop it on pointercancel (the press became a scroll). Closed, the whole card glows; open,
+  only its header row. Used by Kişisel Plan's Profil, "Varsayılan olarak dolduruldu", "Nasıl hesaplanıyor?",
+  "Kaynaklar" and Kilo takibi.
 
 - **Toasts** — use [src/components/ui/swipe-toast.tsx](../src/components/ui/swipe-toast.tsx) rather than a
   hand-rolled toast. It is the shared undo-toast shell (message, "Geri al", close) and dismisses on a

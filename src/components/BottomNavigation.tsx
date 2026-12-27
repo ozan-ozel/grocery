@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { ShoppingCart, Apple, UtensilsCrossed, User, Settings } from "lucide-react";
 
 export type NavTab = "shopping" | "nutrition" | "meals" | "personal" | "settings";
@@ -16,7 +17,31 @@ export function BottomNavigation({ activeTab, onTabChange }: Props) {
       { id: "personal", label: "Kişisel Plan", icon: User },
       { id: "settings", label: "Ayarlar", icon: Settings },
     ];
-  const activeIndex = Math.max(0, tabs.findIndex(t => t.id === activeTab));
+  // The tab the pill shows. It moves on the press itself, before the page
+  // change starts: the page transition renders the new page synchronously,
+  // which used to hold the pill still until that render finished. It falls
+  // back to activeTab when the change lands, or when it never does (the
+  // unsaved-changes guard keeps the user on the page).
+  const [pressed, setPressed] = useState<NavTab | null>(null);
+  useEffect(() => setPressed(null), [activeTab]);
+  useEffect(() => {
+    if (!pressed) return;
+    const timer = window.setTimeout(() => setPressed(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [pressed]);
+  const shownTab = pressed ?? activeTab;
+  const activeIndex = Math.max(0, tabs.findIndex(t => t.id === shownTab));
+
+  function press(id: NavTab) {
+    if (id === activeTab) {
+      onTabChange(id);
+      return;
+    }
+    setPressed(id);
+    // Two frames: the pill's new position is painted (and its slide under
+    // way) before the page change takes the main thread.
+    requestAnimationFrame(() => requestAnimationFrame(() => onTabChange(id)));
+  }
 
   return (
     <>
@@ -38,9 +63,9 @@ export function BottomNavigation({ activeTab, onTabChange }: Props) {
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => onTabChange(id)}
+              onClick={() => press(id)}
               className={`relative flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium transition-colors ${
-                activeTab === id
+                shownTab === id
                   ? "text-signal"
                   : "text-muted-foreground hover:text-foreground active:text-foreground"
               }`}

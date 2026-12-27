@@ -1,5 +1,12 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { createPortal } from "react-dom";
+import {
+  OVERLAY_BACKDROP_MOTION,
+  OVERLAY_CARD_MOTION,
+  overlayClosing,
+  useExitTransition,
+} from "@/hooks/useExitTransition";
 
 type Props = {
   onSave: () => void;
@@ -10,15 +17,18 @@ type Props = {
 // Asked when leaving Kişisel Plan's edit mode (another section, the other
 // plan) with changes not yet saved. Same centered-card shape as InfoModal.
 export function UnsavedChangesDialog({ onSave, onDiscard, onCancel }: Props) {
+  // "Düzenlemeye dön" fades out first; save and discard go straight on.
+  const { closing, exit } = useExitTransition();
+  const cancel = () => exit(onCancel);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onCancel();
+      if (e.key === "Escape") cancel();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
-  return (
+  return createPortal(
     <div
       role="alertdialog"
       aria-modal="true"
@@ -27,10 +37,11 @@ export function UnsavedChangesDialog({ onSave, onDiscard, onCancel }: Props) {
       <button
         type="button"
         aria-label="Düzenlemeye dön"
-        onClick={onCancel}
-        className="absolute inset-0 bg-foreground/20"
+        onClick={cancel}
+        className={`absolute inset-0 bg-foreground/20 ${OVERLAY_BACKDROP_MOTION} ${closing ? "opacity-0" : ""}`}
       />
-      <div className="relative z-10 w-full max-w-[22rem] rounded-xl border border-border bg-card p-5 shadow-lg">
+      <div
+        className={`relative z-10 w-full max-w-[22rem] rounded-xl border border-border bg-card p-5 shadow-lg ${OVERLAY_CARD_MOTION} ${overlayClosing(closing)}`}>
         <h2
           id="unsaved-changes-title"
           className="text-base font-semibold text-foreground">
@@ -50,11 +61,12 @@ export function UnsavedChangesDialog({ onSave, onDiscard, onCancel }: Props) {
             onClick={onDiscard}>
             Değişiklikleri at
           </Button>
-          <Button type="button" variant="ghost" onClick={onCancel}>
+          <Button type="button" variant="ghost" onClick={cancel}>
             Düzenlemeye dön
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
