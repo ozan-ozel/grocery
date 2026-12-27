@@ -48,6 +48,7 @@ import {
 } from "@/lib/eveningRecommend";
 import { batchDateLabel, hasRemaining } from "@/lib/preparationBatch";
 import type { LoggedEntry } from "@/hooks/useRemainingToday";
+import { useFrequentFoods } from "@/hooks/useFrequentFoods";
 import type { MealGroupInfo } from "@/lib/mealGroups";
 import type { List } from "@/lib/store";
 
@@ -123,6 +124,7 @@ export function MealPlanView({
     clearDay,
     undoLast,
   } = useMealPlan(householdId, catalogMap);
+  const { frequentFoods, rememberPick } = useFrequentFoods(householdId, catalogMap);
   const history = useMealPlanHistory(householdId);
   const historyToast = history.toast;
   // The toast hides after 6 s (like the shopping-list one); the history itself
@@ -295,6 +297,7 @@ export function MealPlanView({
   function handleFoodSelect(food: Nutrition, quantityG: number) {
     if (activeSlot) {
       addItem(activeSlot, food.name_tr, quantityG);
+      rememberPick(food.name_tr, quantityG);
       setFoodModalOpen(false);
       setActiveSlot(null);
     }
@@ -652,6 +655,9 @@ export function MealPlanView({
       <FoodSearchModal
         title={activeSlot ? "Ürün Seç / Ara" : "Yemek Ara"}
         foods={foods}
+        frequentFoods={frequentFoods}
+        exclusions={personalizationProfile.foodExclusions}
+        allergenExclusions={personalizationProfile.allergenExclusions}
         isOpen={foodModalOpen}
         onClose={() => {
           setFoodModalOpen(false);

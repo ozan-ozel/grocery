@@ -3,7 +3,7 @@ import { useCallback } from "preact/hooks";
 // The app's logo: a handwritten lowercase g — red on pine-black in the light
 // theme, blue on slate in Arduvaz. The images live in public/brand/ (and, red
 // only, as the app icons in public/icons/); index.html repeats this markup for
-// none of it is in the boot splash (see BootSplash). Change them together.
+// the splash painted before the script runs. Change them together.
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span className={`brand-mark ${className ?? ""}`} aria-hidden="true">
@@ -13,34 +13,33 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-// When the dark theme's white-to-dark fade (boot-splash-dusk in index.css)
-// started, on the document timeline: read once from index.html's static
-// splash, before the app renders over it. null in the light theme.
-function isDusk(animation: Animation) {
-  return (animation as CSSAnimation).animationName === "boot-splash-dusk";
-}
-const duskStart: number | null = (() => {
-  const start = document.querySelector(".boot-splash")?.getAnimations().find(isDusk)?.startTime;
+// When the splash's animations started, on the document timeline: read once from
+// index.html's static splash, before the app renders over it.
+const splashStart: number | null = (() => {
+  const start = document.querySelector(".boot-splash")?.getAnimations()[0]?.startTime;
   return typeof start === "number" ? start : null;
 })();
 
-// Shown while the session is checked. index.html draws the same markup before
-// the script loads, so the hand-over to this component doesn't flicker. No
-// logo on purpose: Android's own launch splash already shows the icon, at a
-// size and position that differ per phone, so a second logo here could never
-// line up with it and visibly jumped. Blank, the hand-over is a plain fade to
-// the page.
+// Shown while the session is checked; index.html draws the same markup before
+// the script loads. Android shows its own launch splash first, with the icon at
+// a size and place that differ per phone, so this logo can never line up with
+// that one. It therefore fades in after a moment on the same white instead of
+// taking its place at once, which looked like a jump; a quick start is over
+// before it appears.
 export function BootSplash() {
-  // A splash rendered later (App, then AppShell, each mount their own) would
-  // start the fade over from white; put it on the static splash's clock.
+  // App, then AppShell, each mount their own splash. Without this every copy
+  // would start over (white, no logo); put it on the static splash's clock.
   const sync = useCallback((node: HTMLDivElement | null) => {
-    if (!node || duskStart === null) return;
-    const fade = node.getAnimations().find(isDusk);
-    if (fade) fade.startTime = duskStart;
+    if (!node || splashStart === null) return;
+    for (const animation of node.getAnimations({ subtree: true })) animation.startTime = splashStart;
   }, []);
   return (
     <div ref={sync} className="boot-splash" role="status" aria-label="Yükleniyor">
-      <span className="boot-splash__bar" />
+      <div className="boot-splash__content">
+        <BrandMark className="boot-splash__mark" />
+        <span className="boot-splash__name">Market Listem</span>
+        <span className="boot-splash__bar" />
+      </div>
     </div>
   );
 }

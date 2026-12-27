@@ -16,6 +16,14 @@ Checks on a real phone remain.
 - **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `9516b2d` (merge of
   `feature/workout-set-entry`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
+- **Built 2026-12-27 on `feature/frequent-foods`, not deployed:** "Sık kullandıkların" at the top of the Meal Plan's
+  "Ürünler" sheet, with the last amount filled in; the closed notebook card lists its days with three-letter move
+  names; bottom-nav changes no longer use a View Transition, which froze the sliding pill for 170-240 ms (measured at
+  6x CPU slowdown; gone after). The notebook has squared paper, a pencil scribble in each day's colour, and a closed
+  card with an icon, three-letter day names and aligned moves. The boot splash shows the logo, name and bar again,
+  fading in on a still background instead of jumping. `PersonalPlanView.tsx` (2,523 lines) is split into six `Plan*`
+  components, rendering the same page. No migration. Checked locally at phone width, light and dark; the splash's
+  hand-over from Android's own launch screen can only be judged on a phone.
 - **Shipped and deployed 2026-12-27 — set entry on the training board:** "+ Set" on every card, a first set in
   "+ Hareket", narrow lists, a board sheet that closes in two stages, sheet labels tied to their own fields, dark
   native scrollbars. No migration. Checked at phone width with simulated touch.
@@ -29,8 +37,8 @@ Checks on a real phone remain.
   glow on collapsible cards; no red flash when "Nasıl hesaplanıyor?" / "Kaynaklar" close; the gradient edge stops
   after four sweeps; the nav pill moves on the press; redesigned weight chart. Build-checked; not checked live.
 - **Shipped and deployed 2026-12-26:** Meal Plan's evening suggestions are a closed-by-default "Akşam için
-  fikirler" section (open state per device, `grocery.eveningIdeasOpen.v1`); bottom-nav switches animate with a
-  View Transition (`src/lib/pageTransition.ts`), the nav pill slides, and each section keeps its scroll position.
+  fikirler" section (open state per device, `grocery.eveningIdeasOpen.v1`); bottom-nav switches are animated
+  (`src/lib/pageTransition.ts`), the nav pill slides, and each section keeps its scroll position.
   Build-checked; not checked live.
 - **Shipped and deployed 2026-12-25 — polish after the weight log:** a foldable Profil card on Kişisel Plan, four
   earlier entries beside the weight chart, a confirm before an entry overwrites another on the same day, unclipped
@@ -103,6 +111,9 @@ Checks on a real phone remain.
     beside a detailed plan 1, back-to-dropdown, the >2.5 warning, the 1-14/10-300 block, zero sport rows. It
     found "1,335" printing as "1,33" — fixed with the DEC-047 fluid line, merged (`3a499c0`) and deployed
     2026-12-26. Nothing open here.
+
+12. **The Meal Plan's "Ürünler" list does not mark excluded foods.** A food marked "Alerji" on Kişisel Plan still appears
+    under "Tüm besinler" and in search, with no warning (seen 2026-12-27); `MealFoodPicker` hides such foods.
 
 ## Next Step
 

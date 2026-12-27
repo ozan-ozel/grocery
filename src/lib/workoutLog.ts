@@ -281,6 +281,38 @@ export function exercisesOf(notebook: WorkoutNotebook, dayId: string): WorkoutEx
   return byPosition(notebook.exercises.filter(exercise => exercise.dayId === dayId));
 }
 
+const firstLetters = (text: string, count: number) =>
+  [...text].slice(0, count).join("").toLocaleUpperCase("tr-TR");
+
+// Three-letter labels for the closed card: "Squat" is SQU. Two moves of a day
+// that would read the same take their last word in ("Barbell row" / "Barbell
+// curl": BRO, BCU).
+export function shortNames(names: string[]): string[] {
+  const plain = names.map(name => firstLetters(name.trim(), 3));
+  return names.map((name, i) => {
+    const words = name.trim().split(/\s+/);
+    if (words.length < 2 || plain.indexOf(plain[i]) === plain.lastIndexOf(plain[i])) return plain[i];
+    return firstLetters(words[0], 1) + firstLetters(words[words.length - 1], 2);
+  });
+}
+
+const WEEKDAYS: Record<string, string> = {
+  pazartesi: "PZT",
+  salı: "SAL",
+  çarşamba: "ÇAR",
+  perşembe: "PER",
+  cuma: "CUM",
+  cumartesi: "CMT",
+  pazar: "PAZ",
+};
+
+// The same for day names; weekdays take their usual short form (Pazartesi and
+// Pazar would both be PAZ).
+export function shortDayNames(names: string[]): string[] {
+  const short = shortNames(names);
+  return names.map((name, i) => WEEKDAYS[name.trim().toLocaleLowerCase("tr-TR")] ?? short[i]);
+}
+
 // The position that puts a new row last.
 export function nextPosition(rows: { position: number }[]): number {
   return rows.reduce((max, row) => Math.max(max, row.position + 1), 0);

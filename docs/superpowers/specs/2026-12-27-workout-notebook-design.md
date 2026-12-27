@@ -40,10 +40,14 @@ Kişisel Plan, directly under the **Kilo takibi** card (owner decision). On the 
 
 ```
 ┌ Antrenman defteri ─────────────┐
-│ 3 gün · 9 hareket              │
-│ Son antrenman: dün (Bacak günü)│
+│ ≋ PZT  ŞIN · BEN               │  ← three-letter day and move names (owner feedback, 2026-12-27)
+│ ≋ ÇAR  SQU · LUN               │
+│ Son antrenman: dün (Çarşamba)  │
 └────────────────────────────────┘
 ```
+
+**Look (owner choice, 2026-12-27):** a dumbbell icon on the card, squared notebook paper behind the board (faded on the
+card), and a colour per day drawn as a pencil scribble: above the day's list on the board, left of its name on the card.
 
 Empty state: "Henüz antrenman günü yok" and a "Gün ekle" button. The whole card is tappable (press flash from
 `src/lib/pressFlash.ts`, like Kilo takibi) and opens the board in a tall `BottomSheet`:
