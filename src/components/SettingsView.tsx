@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { checkForUpdate, type UpdateCheck } from "@/lib/swUpdate";
+import { checkForUpdate, subscribeUpdate, type UpdateCheck } from "@/lib/swUpdate";
 import { LogOut, Trash2 } from "lucide-react";
 import { ConfirmModal } from "./ConfirmModal";
 import { DeleteAccountFlow, type DeleteFeedback } from "./DeleteAccountFlow";
@@ -144,6 +144,10 @@ const UPDATE_STATUS: Record<UpdateCheck | "checking", string> = {
 // time it comes back to the foreground.
 function UpdateCheckRow() {
   const [status, setStatus] = useState<UpdateCheck | "checking" | null>(null);
+  // A new version already waiting: the button loads it (checkForUpdate applies
+  // a waiting worker), and the row says so beside the same dot as the nav.
+  const [ready, setReady] = useState(false);
+  useEffect(() => subscribeUpdate(setReady), []);
   const built = new Date(__APP_BUILD_TIME__).toLocaleString("tr-TR", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -154,10 +158,17 @@ function UpdateCheckRow() {
         <p className="truncate">
           Sürüm {__APP_COMMIT__} · {built}
         </p>
-        {status && (
-          <p role="status" className="mt-0.5">
-            {UPDATE_STATUS[status]}
+        {ready && status !== "checking" ? (
+          <p role="status" className="mt-0.5 flex items-center gap-1.5 text-foreground">
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-signal" />
+            Yeni sürüm hazır
           </p>
+        ) : (
+          status && (
+            <p role="status" className="mt-0.5">
+              {UPDATE_STATUS[status]}
+            </p>
+          )
         )}
       </div>
       <Button
@@ -170,7 +181,7 @@ function UpdateCheckRow() {
           setStatus("checking");
           setStatus(await checkForUpdate());
         }}>
-        Güncellemeleri denetle
+        {ready ? "Şimdi güncelle" : "Güncellemeleri denetle"}
       </Button>
     </div>
   );

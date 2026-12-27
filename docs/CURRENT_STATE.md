@@ -14,10 +14,15 @@ The owner's signed-in phone check of earlier features (open item 1) is still pen
 
 ## Current State
 
-- **Repo (verified with git, 2026-12-26):** before this commit, `master` = `origin/master` = `3a499c0` (merge of
-  `feature/sport-fluid-and-fixes`: DEC-047 sport fluid line, PAL rounding, detailed-mode summary label).
-  Production runs `3a499c0` (stamp `3a499c0-dirty`, `/api/keep-alive`; the live Kişisel Plan chunk carries the
-  new copy). Uncommitted: the usual `.serena/project.yml`.
+- **Repo (verified with git, 2026-12-27):** before this commit, `master` = `origin/master` = `334de20` (merge of
+  `fix/personal-plan-touch-polish`). Production runs `334de20` (stamp `334de20-dirty`, `/api/keep-alive`). Branch
+  `feature/update-badge` (this commit): one update check at launch and an Ayarlar badge while a new version waits.
+  Uncommitted: the usual `.serena/project.yml` and the draft
+  `docs/superpowers/specs/2026-12-27-workout-notebook-design.md` (antrenman defteri, awaiting owner approval).
+- **Shipped and deployed 2026-12-27:** sheets and modals portaled to `<body>` (the bottom nav no longer cuts them
+  off) and animated on every close path; whole Kilo takibi card opens the history; Profil header toggles; press
+  glow on collapsible cards; no red flash when "Nasıl hesaplanıyor?" / "Kaynaklar" close; the gradient edge stops
+  after four sweeps; the nav pill moves on the press; redesigned weight chart. Build-checked; not checked live.
 - **Shipped and deployed 2026-12-26:** Meal Plan's evening suggestions are a closed-by-default "Akşam için
   fikirler" section (open state per device, `grocery.eveningIdeasOpen.v1`); bottom-nav switches animate with a
   View Transition (`src/lib/pageTransition.ts`), the nav pill slides, and each section keeps its scroll position.

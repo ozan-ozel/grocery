@@ -33,6 +33,9 @@ export function watchForUpdate(reg: ServiceWorkerRegistration) {
       }
     });
   });
+  // One explicit check at launch, so a deploy shows up (the Ayarlar badge and
+  // the "Yeni sürüm hazır" bar) without waiting for the browser's own check.
+  reg.update().catch(() => {});
   // An open app checks again when it comes back to the foreground.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") reg.update().catch(() => {});
