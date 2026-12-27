@@ -352,11 +352,12 @@ it was removed as dead code (the old, now-historical `docs/archive/roadmap.md` #
 - **Opening without a connection:** `pwa/sw.js` is a template that `vite.config.ts` fills with the built file list and
   emits as `/sw.js` (registered in production builds only). Pages are network-first with a 4 s limit, built files
   come from the cache, and `/api/*` is never touched. A new worker waits (no automatic `skipWaiting`), so an open page
-  keeps its own chunks; `src/lib/swUpdate.ts` notices the waiting worker (also re-checking when the app returns to
-  the foreground) and `UpdateBar` shows "Yeni sürüm hazır" above the bottom nav. **Yenile** posts `SKIP_WAITING`,
+  keeps its own chunks; `src/lib/swUpdate.ts` notices the waiting worker (it checks once at launch and again whenever
+  the app returns to the foreground) and `UpdateBar` shows "Yeni sürüm hazır" above the bottom nav. **Yenile** posts `SKIP_WAITING`,
   and the page reloads on `controllerchange`; **Sonra** hides the bar until the next load. A first install on a
   device shows no bar. Settings' **Güncellemeleri denetle** (`checkForUpdate`) asks for a new `sw.js` at once and
-  says what it found; with a version already waiting it reloads into it.
+  says what it found; with a version already waiting it reloads into it. While a version waits, the bottom nav's Ayarlar icon carries a
+  signal-colour dot and that row reads "Yeni sürüm hazır" with a **Şimdi güncelle** button.
 - **Who is signed in while offline:** when `/api/auth-session` can't be reached (or takes over 6 s) and a cached list
   exists, `useAuth` returns the remembered user as `offline`. Until the server confirms that identity, `apiFetch` holds
   reads and fails writes, only the shopping list is shown, and nothing is sent. A different user or a 401 drops the

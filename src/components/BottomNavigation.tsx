@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { subscribeUpdate } from "@/lib/swUpdate";
 import { ShoppingCart, Apple, UtensilsCrossed, User, Settings } from "lucide-react";
 
 export type NavTab = "shopping" | "nutrition" | "meals" | "personal" | "settings";
@@ -23,6 +24,10 @@ export function BottomNavigation({ activeTab, onTabChange }: Props) {
   // back to activeTab when the change lands, or when it never does (the
   // unsaved-changes guard keeps the user on the page).
   const [pressed, setPressed] = useState<NavTab | null>(null);
+  // A deploy's new version is waiting (src/lib/swUpdate.ts): a dot on Ayarlar,
+  // where "Güncellemeleri denetle" lives.
+  const [updateReady, setUpdateReady] = useState(false);
+  useEffect(() => subscribeUpdate(setUpdateReady), []);
   useEffect(() => setPressed(null), [activeTab]);
   useEffect(() => {
     if (!pressed) return;
@@ -69,9 +74,20 @@ export function BottomNavigation({ activeTab, onTabChange }: Props) {
                   ? "text-signal"
                   : "text-muted-foreground hover:text-foreground active:text-foreground"
               }`}
-              aria-label={label}
+              aria-label={id === "settings" && updateReady ? `${label}, yeni sürüm hazır` : label}
               aria-current={activeTab === id ? "page" : undefined}>
-              <Icon className="size-5" />
+              <span className="relative">
+                <Icon className="size-5" />
+                {id === "settings" && updateReady && (
+                  // A plain dot, the platform convention for "something new
+                  // here": an arrow or globe at this size would not read. The
+                  // card-coloured ring keeps it apart from the icon's strokes.
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-signal ring-2 ring-card"
+                  />
+                )}
+              </span>
               <span className="text-[10px] leading-none">{label}</span>
             </button>
           ))}
