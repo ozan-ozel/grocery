@@ -62,7 +62,7 @@
 
 	Evening ideas (DEC-060): "Akşam için fikirler" on Meal Plan, closed by default as a secondary section - SHIPPED, folded 2026-12-25, see docs/mvp-scope/food-selection-mvp.md
 
-	Restrictions and allergies (DEC-061): PARTIAL, only 35/103 foods have allergen-group data; the "Ürünler" list warns about allergy exclusions and asks before adding, built 2026-12-27, see docs/mvp-scope/food-selection-mvp.md
+	Restrictions and allergies (DEC-061): PARTIAL, only 35/103 foods have allergen-group data; the "Ürünler" list warns about allergy exclusions and asks before adding, built 2026-12-27; "Yemekler" says how many meals exclusions hide and why, built 2026-12-28, see docs/mvp-scope/food-selection-mvp.md
 	Using what is at home (DEC-065): "Evdekiler" tab in the Yemekler sheet guesses the pantry from recently checked shopping items and ranks meals by coverage - SHIPPED 2026-12-23 with slot filter and "Listeye ekle" for the missing foods, owner-tested 2026-12-24, see docs/mvp-scope/food-selection-mvp.md
 
 ## Meal Construction/Prep - SCOPED, see docs/mvp-scope/meal-construction-mvp.md

@@ -124,6 +124,19 @@ const TR_LABELS_SOURCE: Source = {
   badge: "Etiket",
 };
 
+// The 14 groups of "Alerjen grubu hariç tut" (src/lib/allergenClasses.ts).
+const TR_ALLERGEN_SOURCE: Source = {
+  label: "Türk Gıda Kodeksi, gıda etiketleme yönetmeliği (Resmî Gazete, 26.01.2017)",
+  href: "https://www.resmigazete.gov.tr/eskiler/2017/01/20170126M1-6.htm",
+  badge: "Mevzuat",
+};
+const EU_ALLERGEN_SOURCE: Source = {
+  label: "AB 1169/2011 sayılı Tüzük, Ek II: alerjen listesi",
+  href: "https://eur-lex.europa.eu/eli/reg/2011/1169/oj",
+  badge: "AB 1169",
+};
+export const ALLERGEN_SOURCE_FEATURE = "Alerjen grupları";
+
 const SOURCE_GROUPS: { feature: string; sources: Source[] }[] = [
   {
     feature: "Profil girdileri ve enerji planlama çerçevesi",
@@ -169,6 +182,11 @@ const SOURCE_GROUPS: { feature: string; sources: Source[] }[] = [
     // badges render as plain labels, not jump buttons.
     feature: "Besin değerleri",
     sources: [USDA_FDC_SOURCE, TR_LABELS_SOURCE],
+  },
+  {
+    // Its badge sits in a card that is folded by default, so no jump back.
+    feature: ALLERGEN_SOURCE_FEATURE,
+    sources: [TR_ALLERGEN_SOURCE, EU_ALLERGEN_SOURCE],
   },
 ];
 

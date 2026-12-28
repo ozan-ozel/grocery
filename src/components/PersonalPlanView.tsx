@@ -901,7 +901,7 @@ export function PersonalPlanView({ userId }: Props) {
         <WorkoutNotebookCard key={activePlan} userId={userId} plan={activePlan} />
       )}
 
-      <PlanExclusions profile={profile} update={update} />
+      <PlanExclusions profile={profile} update={update} onJumpToSource={jumpToSource} />
 
       {shownScope && (
         <section className="rounded-lg border border-border p-3 text-sm">

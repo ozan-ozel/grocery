@@ -63,6 +63,10 @@ vice versa. See `data/catalog-review-2026-10-29.md`.
 The Meal Plan's "Ürünler" sheet, which lists every food, warns about foods excluded as an allergy and asks before adding
 one (2026-12-27); foods with an UNKNOWN class are covered by a general note, so the data gap above still matters there.
 
+Because UNKNOWN blocks, marking e.g. "Yer fıstığı" as an allergy hides all 32 ready meals. Since 2026-12-28 the "Yemekler" sheet
+says how many are hidden and why, and a group marked "Sevmiyorum" blocks known-PRESENT foods only (allergy and "Emin
+değilim" still block UNKNOWN).
+
 It is the same item tracked in `gi-tolerance-mvp.md`, listed here because this is the decision it
 actually belongs to. Do it once.
 

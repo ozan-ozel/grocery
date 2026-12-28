@@ -299,7 +299,7 @@ export function WorkoutBoardSheet({
 
   return (
     <BottomSheet title="Antrenman defteri" titleId="workout-board-title" twoStage className="graph-paper" onClose={onClose}>
-      <div className="flex h-[70vh] min-h-0 flex-col gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         <WorkoutStatus state={state} store={store} />
         <div
           ref={boardRef}

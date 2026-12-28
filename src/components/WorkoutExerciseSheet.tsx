@@ -253,11 +253,12 @@ export function WorkoutExerciseSheet({
     <BottomSheet
       title={exercise.name}
       titleId="workout-exercise-title"
+      twoStage
       onBack={onBack}
       backLabel="Antrenman defterine dön"
       onClose={onClose}>
       <p className="-mt-3 mb-4 ml-9 shrink-0 text-xs text-muted-foreground">{dayName}</p>
-      <div className="-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1">
+      <div className="-m-1 min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-1">
         <WorkoutStatus state={state} store={store} />
         <section>
           <h3 className="mb-2 text-sm font-semibold">Bugün</h3>

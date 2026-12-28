@@ -14,7 +14,8 @@ type Props = {
   onBack?: () => void;
   backLabel?: string;
   // A swipe down first rests the sheet at half height (see useSwipeToDismiss).
-  // For tall sheets whose content can shrink (min-h-0).
+  // The sheet then opens at one fixed tall height whatever it holds, so its
+  // main area must fill and shrink (min-h-0 flex-1).
   twoStage?: boolean;
   // Extra classes for the sheet itself, e.g. a background pattern.
   className?: string;
@@ -99,7 +100,7 @@ export function BottomSheet({ title, titleId, onClose, onBack, backLabel = "Geri
                 }),
               }
         }
-        className={`relative z-10 flex max-h-[calc(100%-1rem)] w-full flex-col rounded-t-2xl border border-border bg-card p-5 pt-2 starting:translate-y-full ${isDragging ? "" : "transition-transform duration-200"} ${closing ? "pointer-events-none translate-y-full ease-in" : "ease-out"} ${className}`}>
+        className={`relative z-10 flex ${twoStage ? "h-[85vh]" : ""} max-h-[calc(100%-1rem)] w-full flex-col rounded-t-2xl border border-border bg-card p-5 pt-2 starting:translate-y-full ${isDragging ? "" : "transition-transform duration-200"} ${closing ? "pointer-events-none translate-y-full ease-in" : "ease-out"} ${className}`}>
         <SheetDragHandle />
         <div className="mb-4 flex shrink-0 items-center gap-2">
           {onBack && (

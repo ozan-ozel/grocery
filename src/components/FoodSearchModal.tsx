@@ -123,6 +123,7 @@ export function FoodSearchModal({
     <BottomSheet
       title={title}
       titleId="food-search-modal-title"
+      twoStage
       onClose={resetModal}>
       {/* Search Input */}
       <div className="relative mb-4 shrink-0">
@@ -220,7 +221,7 @@ export function FoodSearchModal({
               is what gives when the keyboard shrinks the sheet, and a
               scroll that hits its end must not chain into the sheet drag
               or the page behind. */}
-          <div className="-mx-1 -mt-1 mb-2 min-h-0 max-h-96 space-y-2 overflow-y-auto overscroll-contain p-1">
+          <div className="-mx-1 -mt-1 mb-2 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-1">
             {results.length === 0 ? (
               <div className="py-8 text-center text-sm text-muted-foreground">
                 "{query.trim()}" ile eşleşen yemek yok

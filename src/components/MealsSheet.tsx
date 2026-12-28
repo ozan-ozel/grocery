@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import { Loader2, Pencil, Search, Trash2 } from "lucide-react";
-import type { ScoredMeal } from "@/lib/mealMatch";
+import { countHiddenMeals, type ScoredMeal } from "@/lib/mealMatch";
+import { ALL_READY_MEALS } from "@/lib/readyMeals";
+import { ALLERGEN_CLASS_LABEL_TR } from "@/lib/allergenClasses";
 import { recipeSteps, type Meal, type PortionId } from "@/lib/meals";
 import { recommendMeals } from "@/lib/mealRecommend";
 import type { MealSlot } from "@/lib/mealPlan";
 import type { MacroTotals } from "@/lib/mealNutrition";
 import { loadMealPortion, saveMealPortion } from "@/lib/preferences";
 import type { Nutrition, NutritionMap } from "@/lib/nutrition";
-import type { FoodExclusion, AllergenClassExclusion } from "@/lib/foodExclusions";
+import { tierOf, type FoodExclusion, type AllergenClassExclusion } from "@/lib/foodExclusions";
 import {
   annotateSavedMeals,
   savedMealToMeal,
@@ -291,6 +293,41 @@ function MealsSheetBody({
     <div className="py-8 text-center text-sm text-muted-foreground">{text}</div>
   );
 
+  // Exclusions drop whole meals, so a list can go short or empty: say why.
+  const hiddenNote = (recipesOnly: boolean) => {
+    const pool = recipesOnly
+      ? ALL_READY_MEALS.filter((meal) => recipeSteps(meal).length > 0)
+      : ALL_READY_MEALS;
+    const hidden = countHiddenMeals(pool, exclusions, allergenExclusions, catalog);
+    const total = hidden.known + hidden.unknown;
+    if (total === 0) return null;
+    const groups = allergenExclusions
+      .filter((e) => e.reason !== "preference" && tierOf(e.reason) === "hard")
+      .map((e) => ALLERGEN_CLASS_LABEL_TR[e.allergenClass])
+      .join(", ");
+    return (
+      <div role="note" className="space-y-1 rounded-lg border border-signal/40 bg-signal/5 p-3 text-xs">
+        <p className="font-medium text-foreground">
+          {total} {recipesOnly ? "tarif" : "hazır yemek"} gizli
+        </p>
+        {hidden.known > 0 && (
+          <p className="text-muted-foreground">
+            {hidden.known} tanesinde hariç tuttuğun bir besin var.
+          </p>
+        )}
+        {hidden.unknown > 0 && (
+          <p className="text-muted-foreground">
+            {hidden.unknown} tanesinin bazı besinleri şu gruplar için kontrol edilmedi: {groups}.
+            Emin olamadığımız için göstermiyoruz.
+          </p>
+        )}
+        <p className="text-muted-foreground">
+          Hariç tuttuklarını Kişisel Plan'dan değiştirebilirsin.
+        </p>
+      </div>
+    );
+  };
+
   let body;
   if (tab === "mine") {
     const rows = savedEntries.filter((entry) => matches(entry.meal.name));
@@ -316,10 +353,12 @@ function MealsSheetBody({
     );
   } else if (tab === "ready") {
     const rows = readyMeals.filter((meal) => matches(meal.nameTr));
+    const note = hiddenNote(false);
     const showRecommendations =
       !hideRecommendations && !queryLower && recommendations.length > 0;
     body = (
       <>
+        {note}
         {showRecommendations && (
           <section className="space-y-2">
             <div>
@@ -333,12 +372,15 @@ function MealsSheetBody({
           </section>
         )}
         {rows.length === 0
-          ? empty(`"${query.trim()}" ile eşleşen yemek yok`)
+          ? (queryLower || !note) &&
+            empty(queryLower ? `"${query.trim()}" ile eşleşen yemek yok` : "Hazır yemek yok")
           : rows.map((meal) => builtInRow(meal, "all", portion))}
       </>
     );
   } else if (tab === "pantry") {
     body = (
+      <>
+      {hiddenNote(false)}
       <PantryTab
         lists={lists}
         activeListId={activeListId}
@@ -358,6 +400,7 @@ function MealsSheetBody({
         onRemoveShoppingItem={onRemoveShoppingItem}
         isOnShoppingList={isOnShoppingList}
       />
+      </>
     );
   } else {
     const savedRecipes = savedEntries.filter(
@@ -366,19 +409,19 @@ function MealsSheetBody({
     const builtInRecipes = readyMeals.filter(
       (meal) => recipeSteps(meal).length > 0 && matches(meal.nameTr)
     );
-    body =
-      savedRecipes.length + builtInRecipes.length === 0
-        ? empty(
+    body = (
+      <>
+        {hiddenNote(true)}
+        {savedRecipes.length + builtInRecipes.length === 0 &&
+          empty(
             queryLower
               ? `"${query.trim()}" ile eşleşen tarif yok`
-              : "Henüz tarif yok. Bir yemek eklerken \"Hazırlama adımları ekle\" dersen burada görünür."
-          )
-        : (
-          <>
-            {savedRecipes.map((entry) => savedRow(entry, "recipe"))}
-            {builtInRecipes.map((meal) => builtInRow(meal, "recipe", portion))}
-          </>
-        );
+              : "Bir yemek eklerken \"Hazırlama adımları ekle\" dersen burada görünür."
+          )}
+        {savedRecipes.map((entry) => savedRow(entry, "recipe"))}
+        {builtInRecipes.map((meal) => builtInRow(meal, "recipe", portion))}
+      </>
+    );
   }
 
   const tabItems: { value: Tab; label: string }[] = [
@@ -389,7 +432,7 @@ function MealsSheetBody({
   ];
 
   return (
-    <BottomSheet title={title} titleId="meals-sheet-title" onClose={onClose}>
+    <BottomSheet title={title} titleId="meals-sheet-title" twoStage onClose={onClose}>
       {view.kind === "form" ? (
         <SavedMealForm
           foods={foods}
@@ -441,7 +484,7 @@ function MealsSheetBody({
               is what gives when the keyboard shrinks the sheet, and a scroll
               that hits its end must not chain into the sheet drag or the page
               behind. */}
-          <div className="-m-1 min-h-0 max-h-[28rem] space-y-2 overflow-y-auto overscroll-contain p-1">
+          <div className="-m-1 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-1">
             {body}
           </div>
         </>
