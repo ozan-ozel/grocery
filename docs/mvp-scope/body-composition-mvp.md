@@ -20,6 +20,8 @@ the code runs there). `DEC-025`–`DEC-030` stay `BLOCKED`.
   meal planning).
 - A **Kaydet** that changes the weight (or sets a new waist) also logs today's entry. "Bu planı sil" empties
   plan 2's log.
+- **Eski kayıtları yapıştır** (shipped and deployed 2026-12-28): many past weights pasted as lines, previewed and
+  saved together. Weights only, still capture and display; nothing is read into them.
 
 Spec and plan: [design](../superpowers/specs/2026-12-25-weight-log-design.md),
 [plan](../superpowers/plans/2026-12-25-weight-log.md).

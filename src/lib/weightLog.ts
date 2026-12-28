@@ -99,6 +99,26 @@ export async function saveWeightEntry(input: {
   );
 }
 
+// Saves many dated weights in one request: all of them or none. A date that is
+// already logged gets the new weight and keeps its waist.
+export async function importWeightEntries(
+  plan: PlanSlot,
+  entries: { measuredOn: string; weightKg: number }[]
+): Promise<WeightWriteResult> {
+  return fromWriteResponse(
+    await request<WeightWriteResponse>("", {
+      method: "PUT",
+      body: JSON.stringify({
+        plan,
+        entries: entries.map((entry) => ({
+          measured_on: entry.measuredOn,
+          weight_kg: entry.weightKg,
+        })),
+      }),
+    })
+  );
+}
+
 export async function deleteWeightEntry(id: string): Promise<WeightWriteResult> {
   return fromWriteResponse(
     await request<WeightWriteResponse>(`?id=${encodeURIComponent(id)}`, { method: "DELETE" })

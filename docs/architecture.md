@@ -552,6 +552,8 @@ A dated weight (required) and waist (optional) series, one per named plan, in `w
 - `PUT` creates or replaces the entry for `(plan, measured_on)`; with `id` it edits that entry (an entry never
   changes plan; moving it onto a taken date replaces the entry there). `waist_cm` left out keeps the stored
   value, `null` clears it.
+- `PUT { plan, entries: [{ measured_on, weight_kg }] }` stores up to 500 dated weights in one upsert (all or none),
+  each date once; a logged date gets the new weight and keeps its id and waist.
 - `DELETE ?id=` removes one entry; `DELETE ?plan=2` empties plan 2's log.
 - Writes are refused with 409 when there is no stored profile, or for plan 2 when there is no second plan.
   Dates run from 2000-01-01 to one day after the server's UTC date; ranges are `PROFILE_RANGES`.
@@ -576,7 +578,12 @@ dialog's Kaydet keeps edit mode open and asks the same question. If both tries f
 per plan, so a Kaydet on the other plan never drops it) and is resent by the entry banner's "Tekrar dene" and by
 the profile banner's "Tekrar dene"; a later Kaydet on the same plan supersedes it, carrying over an unsent waist
 for the same day. "Bu planı sil" stops a pending plan-2 retry, clears plan 2's log, and drops the pending plan-2
-entry only once the plan is gone; if the clear fails the plan and its pending entry stay. The log is displayed only: no trend reading or target adjustment (`DEC-025`–`030` blocked;
+entry only once the plan is gone; if the clear fails the plan and its pending entry stay. **Eski kayıtları yapıştır**
+(`WeightPasteSheet`, from the history sheet or the empty card) reads pasted lines such as `12.12 78,4` with
+`src/lib/weightPaste.ts` and previews every line before saving: unread lines are listed with the reason, a date
+without a year is its latest past occurrence, the last line wins on a repeated date, days already logged are
+replaced only when their box is ticked, and the sheet says when the plan's weight will change.
+The log is displayed only: no trend reading or target adjustment (`DEC-025`–`030` blocked;
 scope: `docs/mvp-scope/body-composition-mvp.md`).
 
 ### Training notebook (Antrenman defteri)

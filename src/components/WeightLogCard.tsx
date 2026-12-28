@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { WeightChart, formatDay, formatMeasure } from "@/components/WeightChart";
 import { WeightEntrySheet } from "@/components/WeightEntrySheet";
 import { WeightHistorySheet } from "@/components/WeightHistorySheet";
+import { WeightPasteSheet } from "@/components/WeightPasteSheet";
 import { WEIGHT_CHART_ROW_HEIGHT, WeightLogSkeleton } from "@/components/WeightLogSkeleton";
 import type { PlanSlot } from "@/lib/mealPersonalization";
 import {
@@ -42,7 +43,7 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured, onEntries }: Pro
   const [entries, setEntries] = useState<WeightEntry[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reload, setReload] = useState(0);
-  const [sheet, setSheet] = useState<"entry" | "history" | null>(null);
+  const [sheet, setSheet] = useState<"entry" | "history" | "paste" | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const historyRef = useRef<HTMLButtonElement>(null);
 
@@ -146,6 +147,13 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured, onEntries }: Pro
           <p className="mt-0.5 text-xs">
             Plandaki kilon: <span className="ledger">{formatMeasure(planWeightKg)} kg</span>
           </p>
+          {/* The history, which has the same button, only opens once there is an entry. */}
+          <button
+            type="button"
+            className="mt-2 text-xs underline hover:text-foreground"
+            onClick={() => setSheet("paste")}>
+            Eski kayıtları yapıştır
+          </button>
         </div>
       )}
       <Button
@@ -167,10 +175,23 @@ export function WeightLogCard({ plan, planWeightKg, onMeasured, onEntries }: Pro
           onClose={() => setSheet(null)}
         />
       )}
+      {sheet === "paste" && entries && (
+        <WeightPasteSheet
+          plan={plan}
+          entries={entries}
+          planWeightKg={planWeightKg}
+          onSaved={result => {
+            applyResult(result);
+            setSheet("history");
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet === "history" && entries && (
         <WeightHistorySheet
           plan={plan}
           entries={entries}
+          planWeightKg={planWeightKg}
           onChanged={applyResult}
           onClose={() => setSheet(null)}
         />

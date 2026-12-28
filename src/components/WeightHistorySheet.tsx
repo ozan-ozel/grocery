@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Button } from "@/components/ui/button";
 import { WeightChart, formatDay, formatMeasure } from "@/components/WeightChart";
 import { WeightEntrySheet } from "@/components/WeightEntrySheet";
+import { WeightPasteSheet } from "@/components/WeightPasteSheet";
 import type { PlanSlot } from "@/lib/mealPersonalization";
 import {
   deleteWeightEntry,
@@ -13,15 +15,19 @@ import {
 type Props = {
   plan: PlanSlot;
   entries: WeightEntry[];
+  planWeightKg: number;
   onChanged: (result: WeightWriteResult) => void;
   onClose: () => void;
 };
 
 // "Kilo geçmişi": the full weight chart, a waist chart when any waist was
-// logged, and the list (newest first) with edit and delete.
-export function WeightHistorySheet({ plan, entries, onChanged, onClose }: Props) {
+// logged, the list (newest first) with edit and delete, and "Eski kayıtları
+// yapıştır" for adding many at once.
+export function WeightHistorySheet({ plan, entries, planWeightKg, onChanged, onClose }: Props) {
   // The entry being edited replaces this sheet with the entry form until it closes.
   const [editing, setEditing] = useState<WeightEntry | null>(null);
+  // So does the paste form.
+  const [pasting, setPasting] = useState(false);
   // "Sil" asks for a second tap; the armed state resets after 3 s.
   const [armedId, setArmedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -43,6 +49,21 @@ export function WeightHistorySheet({ plan, entries, onChanged, onClose }: Props)
           setEditing(null);
         }}
         onClose={() => setEditing(null)}
+      />
+    );
+  }
+
+  if (pasting) {
+    return (
+      <WeightPasteSheet
+        plan={plan}
+        entries={entries}
+        planWeightKg={planWeightKg}
+        onSaved={result => {
+          onChanged(result);
+          setPasting(false);
+        }}
+        onClose={() => setPasting(false)}
       />
     );
   }
@@ -81,6 +102,18 @@ export function WeightHistorySheet({ plan, entries, onChanged, onClose }: Props)
                 <WeightChart entries={entries} measure="waist" height={120} />
               </div>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              disabled={deletingId !== null}
+              onClick={() => {
+                setArmedId(null);
+                setPasting(true);
+              }}>
+              Eski kayıtları yapıştır
+            </Button>
             {deleteFailed && (
               <p role="alert" className="text-xs text-destructive">
                 Silinemedi. Bağlantını kontrol edip tekrar dene.

@@ -13,9 +13,12 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
 
 ## Current State
 
-- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `b3ca7bc` (merge of
-  `feature/two-stage-sheets`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
+- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `46cee30`; production runs the merge of `feature/weight-paste-import`
+  (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
+- **Shipped and deployed 2026-12-28 — pasting old weights:** "Eski kayıtları yapıştır" in Kilo geçmişi and on the empty
+  Kilo takibi card takes lines like `12.12 78,4`, previews them and saves up to 500 in one request. No migration.
+  Checked locally at phone width, light and dark; not on a real phone.
 - **Shipped and deployed 2026-12-28 — sheets and exclusions:** Kilo geçmişi, Ürünler, Yemekler and the
   batch sheets open tall at one height and close in two stages, like the notebook. The exclusion reason is asked in a
   pop-up; the 14 allergen groups cite their regulation. Yemekler says how many meals exclusions hide and why; "Sevmiyorum"
