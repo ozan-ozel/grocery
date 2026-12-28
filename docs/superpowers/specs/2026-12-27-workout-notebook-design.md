@@ -48,6 +48,8 @@ Kişisel Plan, directly under the **Kilo takibi** card (owner decision). On the 
 
 **Look (owner choice, 2026-12-27):** a dumbbell icon on the card, squared notebook paper behind the board (faded on the
 card), and a colour per day drawn as a pencil scribble: above the day's list on the board, left of its name on the card.
+Since 2026-12-28 each list is also framed in its colour with a tint fading downwards, with an ink mark in a deeper tone inside its cards, and the closed card
+shows up to seven days.
 
 Empty state: "Henüz antrenman günü yok" and a "Gün ekle" button. The whole card is tappable (press flash from
 `src/lib/pressFlash.ts`, like Kilo takibi) and opens the board in a tall `BottomSheet`:
@@ -69,7 +71,7 @@ the bottom closes it at once.
 A list header has rename / delete (delete asks a second tap, like weight entries' "Sil"). A card shows its name
 and its latest session in one line ("son: 3×15", "son: 4×12 @60kg", "son: 3 × 45 sn").
 
-Tapping a card opens the move's own sheet (replacing the board sheet, as `WeightHistorySheet` swaps to
+Tapping a card opens the move's own sheet (since 2026-12-28 with a back arrow to the board, while X closes the notebook; replacing the board sheet, as `WeightHistorySheet` swaps to
 `WeightEntrySheet`; closing it returns to the board):
 
 ```

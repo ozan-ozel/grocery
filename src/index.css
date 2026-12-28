@@ -71,6 +71,36 @@
     linear-gradient(90deg, var(--graph-line) 1px, transparent 1px);
   background-size: 1rem 1rem;
 }
+/* A day's list on the board, in its pen colour (--pen, set per list), and the
+   moves in it: plain cards with an ink mark. The list's tint fades out
+   downwards. */
+.notebook-list {
+  border-color: color-mix(in oklab, var(--pen) 40%, var(--color-card));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--pen) 26%, var(--color-card)),
+    var(--color-card)
+  );
+}
+.notebook-card {
+  border-color: color-mix(in oklab, var(--pen) 38%, var(--color-card));
+  background: var(--color-card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+}
+/* An ink mark beside the move's name: inside the card, so the card's own colour
+   keeps it apart from the tinted list, and in a deeper tone than the list's. */
+.notebook-card-head::before {
+  content: "";
+  position: absolute;
+  inset: 0.5rem auto 0.5rem 0.4rem;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--pen) 72%, var(--color-foreground));
+  pointer-events: none;
+}
+.notebook-card-foot {
+  border-color: color-mix(in oklab, var(--pen) 22%, var(--color-card));
+}
 /* On the closed card the squares fade out under the text. */
 .graph-paper-fade {
   background-image:
