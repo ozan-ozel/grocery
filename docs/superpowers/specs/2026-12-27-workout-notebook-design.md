@@ -48,7 +48,7 @@ Kişisel Plan, directly under the **Kilo takibi** card (owner decision). On the 
 
 **Look (owner choice, 2026-12-27):** a dumbbell icon on the card, squared notebook paper behind the board (faded on the
 card), and a colour per day drawn as a pencil scribble: above the day's list on the board, left of its name on the card.
-Since 2026-12-28 each list is also framed in its colour with a tint fading downwards, with an ink mark in a deeper tone inside its cards, and the closed card
+Since 2026-12-28 each list is also framed in its colour with a tint fading downwards, with an ink mark in the scribble's colour inside its cards, and the closed card
 shows up to seven days.
 
 Empty state: "Henüz antrenman günü yok" and a "Gün ekle" button. The whole card is tappable (press flash from

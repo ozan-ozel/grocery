@@ -55,7 +55,7 @@
   --jump-star-to: var(--color-signal);
   /* The training notebook's day colours (PenMark.tsx): marks only, never text. */
   --pen-1: #d8402f;
-  --pen-2: #1d7a5f;
+  --pen-2: #12966b;
   --pen-3: #2f6fd0;
   --pen-4: #c98212;
   --pen-5: #7a52c7;
@@ -88,14 +88,15 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
 }
 /* An ink mark beside the move's name: inside the card, so the card's own colour
-   keeps it apart from the tinted list, and in a deeper tone than the list's. */
+   keeps it apart from the tinted list. The scribble's own colour: mixing in the
+   text colour turned red into maroon. */
 .notebook-card-head::before {
   content: "";
   position: absolute;
   inset: 0.5rem auto 0.5rem 0.4rem;
   width: 3px;
   border-radius: 2px;
-  background: color-mix(in oklab, var(--pen) 72%, var(--color-foreground));
+  background: var(--pen);
   pointer-events: none;
 }
 .notebook-card-foot {
