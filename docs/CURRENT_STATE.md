@@ -13,9 +13,13 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
 
 ## Current State
 
-- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `46cee30`; production runs the merge of `feature/weight-paste-import`
+- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `2ed957b`; production runs the merge of `feature/workout-paste-back-arrow`
   (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
+- **Shipped and deployed 2026-12-28 — pasting sets, back arrows:** "Eski kayıtları yapıştır" on the training notebook's
+  board and in a move's sheet reads typed or dictated sets and previews them. Views opened inside a sheet (weight entry and
+  paste, a picked food, the meal form, a new batch) have the back arrow; their X closes the whole sheet. No migration.
+  Checked locally at phone width; dictation itself not tried on a real phone.
 - **Shipped and deployed 2026-12-28 — pasting old weights:** "Eski kayıtları yapıştır" in Kilo geçmişi and on the empty
   Kilo takibi card takes lines like `12.12 78,4`, previews them and saves up to 500 in one request. No migration.
   Checked locally at phone width, light and dark; not on a real phone.

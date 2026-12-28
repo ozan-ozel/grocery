@@ -22,6 +22,8 @@ type Props = {
   // Set to edit that entry; left out for a new one.
   editing?: WeightEntry;
   onSaved: (result: WeightWriteResult) => void;
+  // Set when it was opened from the history.
+  onBack?: () => void;
   onClose: () => void;
 };
 
@@ -37,7 +39,7 @@ function inRange(value: number, [low, high]: readonly [number, number]): boolean
 
 // "Kilo kaydı": one dated measurement for the plan. A date that already has an
 // entry is overwritten by the server (one entry per plan per day).
-export function WeightEntrySheet({ plan, entries, editing, onSaved, onClose }: Props) {
+export function WeightEntrySheet({ plan, entries, editing, onSaved, onBack, onClose }: Props) {
   const today = localToday();
   const [date, setDate] = useState(editing?.measuredOn ?? today);
   const [weightText, setWeightText] = useState(decimalText(editing?.weightKg));
@@ -94,7 +96,12 @@ export function WeightEntrySheet({ plan, entries, editing, onSaved, onClose }: P
   }
 
   return (
-    <BottomSheet title="Kilo kaydı" titleId="weight-entry-title" onClose={onClose}>
+    <BottomSheet
+      title="Kilo kaydı"
+      titleId="weight-entry-title"
+      onBack={onBack}
+      backLabel="Kilo geçmişine dön"
+      onClose={onClose}>
       <div className="-m-1 min-h-0 space-y-3 overflow-y-auto overscroll-contain p-1">
         <Field label="Tarih">
           <Input

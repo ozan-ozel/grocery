@@ -31,6 +31,7 @@ type Props = {
   store: WorkoutStore;
   exercise: WorkoutExercise;
   dayName: string;
+  onPaste: () => void;
   // To the board.
   onBack: () => void;
   // Closes the notebook.
@@ -139,6 +140,7 @@ export function WorkoutExerciseSheet({
   store,
   exercise,
   dayName,
+  onPaste,
   onBack,
   onClose,
 }: Props) {
@@ -267,6 +269,14 @@ export function WorkoutExerciseSheet({
         <Progress sessions={sessions} measure={exercise.measure} />
         <section>
           <h3 className="mb-2 text-sm font-semibold">Geçmiş</h3>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mb-2 w-full"
+            onClick={onPaste}>
+            Eski kayıtları yapıştır
+          </Button>
           {past.length === 0 ? (
             <p className="text-xs text-muted-foreground">Önceki günlerden kayıt yok</p>
           ) : (

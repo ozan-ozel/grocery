@@ -83,6 +83,11 @@ export function FoodSearchModal({
     setSelected(food);
   }
 
+  function backToList() {
+    setConfirming(false);
+    setSelected(null);
+  }
+
   function resetModal() {
     setQuery("");
     setSelected(null);
@@ -124,6 +129,8 @@ export function FoodSearchModal({
       title={title}
       titleId="food-search-modal-title"
       twoStage
+      onBack={selected ? backToList : undefined}
+      backLabel="Ürün listesine dön"
       onClose={resetModal}>
       {/* Search Input */}
       <div className="relative mb-4 shrink-0">
@@ -202,7 +209,7 @@ export function FoodSearchModal({
               </button>
               <button
                 type="button"
-                onClick={() => setSelected(null)}
+                onClick={backToList}
                 className="flex-1 rounded-lg border border-border px-3 py-2 font-medium text-foreground hover:bg-accent active:bg-accent">
                 Geri
               </button>

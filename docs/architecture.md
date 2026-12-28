@@ -614,6 +614,13 @@ point for a date is its best single set, never a total. Pure helpers are in `src
 its place in the order (`penColor` in `PenMark.tsx`, set as `--pen` on each list for `.notebook-list` / `.notebook-card`, the `--pen-1…7` tokens in `src/index.css`), never stored; the squared paper is the
 `.graph-paper` class, passed to the sheet through `BottomSheet`'s `className`.
 
+**Eski kayıtları yapıştır** (`WorkoutPasteSheet`, from the board or a move's sheet) reads typed or dictated sets with
+`src/lib/workoutPaste.ts`: `21.12 18-12`, `17-8x3` (the smaller number is the count), `10 tekrar 20 kg`,
+`21 Aralık şınav 10 artı 8`. Sets without a date are a week after the ones before them, `boş` skips a week, and a move on
+several days is settled by a named day or the date's weekday. Unread text is listed with its reason; moves are never
+created. A date that already has sets changes only when its box is ticked. Saving puts ordinary writes in the queue (no
+endpoint of its own). It shares its layout (`PasteSheet`) and date reading (`src/lib/pastedText.ts`) with the weight log.
+
 ### Saved meals (Yemeklerim)
 
 A user's own reusable meals live in the `saved_meals` table (`supabase/28-saved-meals.sql`): `id`,
