@@ -13,10 +13,10 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
 
 ## Current State
 
-- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `61b3956`; production runs `e7b3fb1` (merge of
-  `feature/sugar-salt`, stamp in `/api/keep-alive`), and only docs changed since. Serena was
+- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `b3ca7bc` (merge of
+  `feature/two-stage-sheets`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
-- **Built 2026-12-28 on `feature/two-stage-sheets`, not deployed — sheets and exclusions:** Kilo geçmişi, Ürünler, Yemekler and the
+- **Shipped and deployed 2026-12-28 — sheets and exclusions:** Kilo geçmişi, Ürünler, Yemekler and the
   batch sheets open tall at one height and close in two stages, like the notebook. The exclusion reason is asked in a
   pop-up; the 14 allergen groups cite their regulation. Yemekler says how many meals exclusions hide and why; "Sevmiyorum"
   for a group no longer hides foods never checked for it. No migration. Checked locally at phone width; light and dark.
