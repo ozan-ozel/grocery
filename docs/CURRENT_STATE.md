@@ -1,6 +1,6 @@
 # Current State
 
-_Last updated: 2026-12-27._
+_Last updated: 2026-12-28._
 
 This file describes the current project state and how to continue from it. It is not a historical session log,
 architecture document, roadmap, or task archive. The historical record of past sessions is a separate thing:
@@ -13,10 +13,10 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
 
 ## Current State
 
-- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `c1949fe` (merge of
-  `feature/allergy-warnings-ui`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
+- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `c16c941` (merge of
+  `feature/notebook-cards`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
-- **Built 2026-12-28 on `feature/notebook-cards`, not deployed:** the closed notebook card lists seven days before "+N
+- **Shipped and deployed 2026-12-28 — training board look, allergy badges:** the closed notebook card lists seven days before "+N
   gün"; a move's sheet has a back arrow to the board, and its X now closes the whole notebook; lists on the board are
   framed in their day's colour with a tint fading downwards, and move cards have an ink mark beside the name; planned foods
   that match a marked allergy carry an "Alerji" badge. No migration. Checked locally at phone
