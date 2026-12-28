@@ -287,6 +287,9 @@ The same applies to a local `vercel dev` against that database. The migration is
 **Apply `supabase/35-workout-notebook.sql` before deploying the training-notebook code:** without its tables the
 notebook does not load and "Bu planı sil" fails (it empties plan 2's notebook first). Profile saves are not affected.
 
+**Apply `supabase/36-nutrition-sugar-salt.sql` for sugar and salt to appear.** Reads work without it (the older
+columns are used), but an admin nutrition upload and `scripts/upload-nutrition.ts` fail until it is applied.
+
 **Pre-deploy checklist:** `.vercelignore` in its normal state per §4; the developer, not Claude, runs the deploy.
 
 ## 7. External configuration

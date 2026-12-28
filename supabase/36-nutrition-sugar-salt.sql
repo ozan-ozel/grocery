@@ -1,0 +1,120 @@
+-- Total sugar and salt per 100 g for the food catalog.
+-- Apply in the Supabase SQL Editor BEFORE deploying the code that shows them.
+-- NULL means unknown, never zero: the app writes "bilinmiyor" for it.
+-- salt_g is salt, not sodium (sodium mg x 2.5 / 1000), as on Turkish labels.
+-- Values: USDA FoodData Central by each row's own fdc_id, or the producer page named in its source
+-- (data/README.md, "Sugar and salt"). Additive and re-runnable: a value already set is kept.
+begin;
+alter table public.nutrition
+  add column if not exists sugar_g numeric check (sugar_g >= 0),
+  add column if not exists salt_g numeric check (salt_g >= 0);
+
+with v(name_tr,sugar_g,salt_g) as (values
+    ('antep fıstığı',7.7::numeric,0::numeric),
+    ('armut',9.8::numeric,0::numeric),
+    ('arpa',0.8::numeric,0.03::numeric),
+    ('ayçiçek yağı',0::numeric,0::numeric),
+    ('badem',4.4::numeric,0::numeric),
+    ('bal',82.1::numeric,0.01::numeric),
+    ('beyaz ekmek',5.7::numeric,1.23::numeric),
+    ('beyaz peynir',null::numeric,2.85::numeric),
+    ('beyaz pirinç',0.1::numeric,0.01::numeric),
+    ('biftek (antrikot)',0::numeric,0.13::numeric),
+    ('bitter çikolata',24::numeric,0.05::numeric),
+    ('brokoli',1.7::numeric,0.08::numeric),
+    ('bulgur',0.4::numeric,0.04::numeric),
+    ('ceviz',2.6::numeric,0.01::numeric),
+    ('ceviz içi',2.6::numeric,0.01::numeric),
+    ('chia tohumu',null::numeric,0.04::numeric),
+    ('dana kıyma',0::numeric,0.17::numeric),
+    ('domates',2.6::numeric,0.01::numeric),
+    ('elma',12.2::numeric,0::numeric),
+    ('esmer pirinç',0.7::numeric,0.01::numeric),
+    ('fındık',4.3::numeric,0::numeric),
+    ('hamsi konserve',0::numeric,1.4::numeric),
+    ('hardal',1.6::numeric,3.8::numeric),
+    ('havuç',4.7::numeric,0.17::numeric),
+    ('hindi fileto konserve',0::numeric,0.2::numeric),
+    ('hindi göğsü',0.1::numeric,0.28::numeric),
+    ('hindi tandır konserve',0::numeric,0.6::numeric),
+    ('instant maya',0::numeric,0.13::numeric),
+    ('jambon',1::numeric,2.04::numeric),
+    ('kabak',2.5::numeric,0.02::numeric),
+    ('kabak çekirdeği',1.4::numeric,0.02::numeric),
+    ('kahve',0::numeric,0.01::numeric),
+    ('kaju',5.9::numeric,0.03::numeric),
+    ('karabuğday',null::numeric,0::numeric),
+    ('karalahana',1::numeric,0.13::numeric),
+    ('karides',0::numeric,0.3::numeric),
+    ('karnabahar',1.9::numeric,0.08::numeric),
+    ('karpuz',6.2::numeric,0::numeric),
+    ('kavun',7.9::numeric,0.04::numeric),
+    ('kayısı',9.2::numeric,0::numeric),
+    ('kaşar peyniri',0.5::numeric,1.63::numeric),
+    ('kinoa',null::numeric,0.01::numeric),
+    ('kontrfile',0::numeric,0.11::numeric),
+    ('krem peynir',3.8::numeric,0.79::numeric),
+    ('kuru fasulye',2.2::numeric,0.06::numeric),
+    ('kuru soğan',4.2::numeric,0.01::numeric),
+    ('kuru üzüm',65.7::numeric,0.06::numeric),
+    ('kuzu but',0::numeric,0.14::numeric),
+    ('kırmızı mercimek',null::numeric,0.02::numeric),
+    ('kıyma',0::numeric,0.17::numeric),
+    ('limon',2.5::numeric,0.01::numeric),
+    ('makarna',2.7::numeric,0.02::numeric),
+    ('mantar',2::numeric,0.01::numeric),
+    ('marul',2::numeric,0.03::numeric),
+    ('muz',12.2::numeric,0::numeric),
+    ('mısır',0.6::numeric,0.09::numeric),
+    ('mısır makarnası',null::numeric,0.01::numeric),
+    ('nohut',10.7::numeric,0.06::numeric),
+    ('patates',0.8::numeric,0.02::numeric),
+    ('patlıcan',3.5::numeric,0.01::numeric),
+    ('pirinç',0.1::numeric,0.01::numeric),
+    ('portakal',9.4::numeric,0::numeric),
+    ('salam',2.1::numeric,2.53::numeric),
+    ('salatalık',1.7::numeric,0.01::numeric),
+    ('sardalya konserve',0::numeric,1.7::numeric),
+    ('sarımsak',1::numeric,0.04::numeric),
+    ('siyah zeytin',0::numeric,1.84::numeric),
+    ('somon',0::numeric,0.11::numeric),
+    ('somon konserve',0::numeric,1.1::numeric),
+    ('sosis',1.3::numeric,2.13::numeric),
+    ('soğan',4.2::numeric,0.01::numeric),
+    ('su',0::numeric,0.01::numeric),
+    ('süt',4.8::numeric,0.11::numeric),
+    ('süzme yoğurt',3.3::numeric,0.3::numeric),
+    ('tahin',null::numeric,0.19::numeric),
+    ('tam buğday ekmeği',4.3::numeric,1.14::numeric),
+    ('tam buğday makarna',2.7::numeric,0.02::numeric),
+    ('tavuk but eti',0::numeric,0.24::numeric),
+    ('tavuk göğsü',0::numeric,0.11::numeric),
+    ('tereyağı',0.1::numeric,null::numeric),
+    ('ton balığı',0::numeric,1::numeric),
+    ('ton balığı (yağlı)',0::numeric,1.7::numeric),
+    ('tuz',0::numeric,100::numeric),
+    ('un',0.3::numeric,0.01::numeric),
+    ('uskumru konserve',0::numeric,1.1::numeric),
+    ('yer fıstığı',4.7::numeric,0.05::numeric),
+    ('yeşil biber',2.4::numeric,0.01::numeric),
+    ('yoğurt',4.7::numeric,0.12::numeric),
+    ('yulaf ezmesi',null::numeric,0.01::numeric),
+    ('yumurta',0.4::numeric,0.36::numeric),
+    ('zeytinyağı',0::numeric,0.01::numeric),
+    ('çay',0::numeric,0.01::numeric),
+    ('çilek',4.9::numeric,0::numeric),
+    ('üzüm',15.5::numeric,0.01::numeric),
+    ('ıspanak',0.4::numeric,0.2::numeric),
+    ('şeftali',8.4::numeric,0::numeric),
+    ('şeker',99.8::numeric,0::numeric)
+)
+update public.nutrition n
+set sugar_g = coalesce(n.sugar_g, v.sugar_g), salt_g = coalesce(n.salt_g, v.salt_g)
+from v where n.name_tr = v.name_tr;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Post-apply check: with_sugar and with_salt count the active rows that got a value.
+select count(*) as active, count(sugar_g) as with_sugar, count(salt_g) as with_salt
+from public.nutrition where is_active;

@@ -17,6 +17,8 @@ Row schema:
   "fat_g": 3.3,
   "carbs_g": 4.8,
   "fiber_g": 0,                     // optional in JSON, defaults to 0
+  "sugar_g": 4.8,                   // optional: total sugar; leave out when unknown, never 0
+  "salt_g": 0.11,                   // optional: salt, not sodium (sodium mg x 2.5 / 1000)
   "source": "USDA fdc_id 171265",   // optional provenance note
   "preparation_state": "çiğ",       // optional: what the grams weigh (raw, dry, drained…)
   "is_active": true,                // optional: false retires a row from new choices, never deletes it
@@ -33,6 +35,17 @@ Bulk-seed flow (rare):
 2. Run `node --env-file=.env.local --experimental-strip-types scripts/upload-nutrition.ts`
    with `SUPABASE_URL` and `SUPABASE_SECRET_KEY` set in `.env.local`.
 3. The upload upserts by `name_tr`, so re-running is safe.
+
+## Sugar and salt
+
+Filled 2026-12-28 (`supabase/36-nutrition-sugar-salt.sql` writes the same values) from USDA FoodData Central by each
+row's own `fdc_id` (nutrients 269 and 307), or from the producer page in `source`. Decisions:
+
+- Unknown stays out: ketçap (the producer declares neither), three rows with an unverified source, and seven foods
+  whose USDA row has no sugar value. Foods with 0 g carbohydrate get 0 sugar.
+- `beyaz peynir` has no sugar: USDA lists 0 beside 3.9 g carbohydrate. `tereyağı` has no salt: its USDA row is salted
+  butter. `süt` is capped at its 4.8 g carbohydrate (USDA measures 5.05).
+- `scripts/fetch-usda-nutrition.ts` does not fetch these two and drops them from a row it rewrites.
 
 ## `ready-meals.json`
 

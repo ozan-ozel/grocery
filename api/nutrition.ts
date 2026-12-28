@@ -43,6 +43,9 @@ type Nutrition = {
   fat_g: number;
   carbs_g: number;
   fiber_g: number;
+  // Per 100 g. null = unknown (never 0); undefined = migration 36 not applied.
+  sugar_g?: number | null;
+  salt_g?: number | null;
   // Read-only through this endpoint — see validateWrite/WriteRow below,
   // which deliberately never accept it from client input. Curated
   // allergen data must not be alterable through the macro upload with no
@@ -88,17 +91,21 @@ const BROWSE_LIMIT_DEFAULT = 60;
 const BROWSE_LIMIT_MAX = 1000;
 const LEGACY_SELECT_COLS =
   "name_tr,aliases,kcal_per_100,protein_g,fat_g,carbs_g,fiber_g,allergen_classes,food_id";
-const SELECT_COLS = LEGACY_SELECT_COLS +
+const CATALOG_SELECT_COLS = LEGACY_SELECT_COLS +
   ",source,preparation_state,is_active,canonical_name,equivalent_food_ids,equivalent_names";
+const SELECT_COLS = CATALOG_SELECT_COLS + ",sugar_g,salt_g";
 
-// Rolling migration: older databases remain readable until migration 29 is
-// applied. Retry only a missing-column/schema-cache error, never an auth error.
+// Rolling migration: older databases remain readable until migrations 36 and 29
+// are applied. Retry only a missing-column/schema-cache error, never an auth error.
 async function readRows(url: string, headers: Record<string, string>): Promise<Response> {
-  const response = await fetch(url, { headers });
-  if (response.ok) return response;
-  const error = await response.clone().json().catch(() => null) as { code?: string } | null;
-  if (error?.code !== "42703" && error?.code !== "PGRST204") return response;
-  return fetch(url.replace(`select=${SELECT_COLS}`, `select=${LEGACY_SELECT_COLS}`), { headers });
+  let response = await fetch(url, { headers });
+  for (const cols of [CATALOG_SELECT_COLS, LEGACY_SELECT_COLS]) {
+    if (response.ok) return response;
+    const error = await response.clone().json().catch(() => null) as { code?: string } | null;
+    if (error?.code !== "42703" && error?.code !== "PGRST204") return response;
+    response = await fetch(url.replace(`select=${SELECT_COLS}`, `select=${cols}`), { headers });
+  }
+  return response;
 }
 
 function normalize(name: string): string {
@@ -342,6 +349,9 @@ type WriteRow = {
   fat_g: number;
   carbs_g: number;
   fiber_g: number;
+  // Left out of the upsert when not sent, so an upload without them keeps the stored values.
+  sugar_g?: number | null;
+  salt_g?: number | null;
   source?: string;
   preparation_state?: string;
 };
@@ -374,6 +384,12 @@ function validateWrite(input: unknown): WriteRow | { error: string } {
     return { error: "kcal_per_100, protein_g, fat_g, carbs_g, fiber_g must be non-negative numbers" };
   }
 
+  for (const key of ["sugar_g", "salt_g"]) {
+    if (r[key] !== undefined && r[key] !== null && num(key) === null) {
+      return { error: `${key} must be a non-negative number or null` };
+    }
+  }
+
   const aliases: string[] = Array.isArray(r.aliases)
     ? r.aliases
         .filter((a): a is string => typeof a === "string")
@@ -389,6 +405,8 @@ function validateWrite(input: unknown): WriteRow | { error: string } {
     fat_g: fat,
     carbs_g: carbs,
     fiber_g: fiber,
+    ...(r.sugar_g !== undefined ? { sugar_g: r.sugar_g as number | null } : {}),
+    ...(r.salt_g !== undefined ? { salt_g: r.salt_g as number | null } : {}),
     ...(typeof r.source === "string" ? { source: r.source.trim() } : {}),
     ...(typeof r.preparation_state === "string" ? { preparation_state: r.preparation_state.trim() } : {}),
   };
@@ -436,6 +454,8 @@ function coerce(row: unknown): Nutrition | null {
     fat_g: r.fat_g,
     carbs_g: r.carbs_g,
     fiber_g: r.fiber_g,
+    sugar_g: typeof r.sugar_g === "number" || r.sugar_g === null ? r.sugar_g : undefined,
+    salt_g: typeof r.salt_g === "number" || r.salt_g === null ? r.salt_g : undefined,
     allergen_classes,
     food_id,
   };

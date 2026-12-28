@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useFoodCatalog, type Status } from "@/hooks/useFoodCatalog";
-import { format } from "@/components/NutritionTableCell";
+import { SUGAR_SALT_NOTE, format, formatSalt } from "@/components/NutritionTableCell";
 import { NutritionRadarChart } from "@/components/NutritionRadarChart";
 import { NutritionBarChart } from "@/components/NutritionBarChart";
 import { LoadingBlock } from "@/components/LoadingBlock";
@@ -15,7 +15,15 @@ const ROWS: { key: keyof Nutrition; label: string }[] = [
   { key: "fat_g", label: "Yağ (Y)" },
   { key: "carbs_g", label: "Karbonhidrat (K)" },
   { key: "fiber_g", label: "Lif (L)" },
+  { key: "sugar_g", label: "Şeker" },
+  { key: "salt_g", label: "Tuz" },
 ];
+
+const cellText = (key: keyof Nutrition, value: number | null | undefined) =>
+  value === undefined ? "—"
+  : value === null ? "bilinmiyor"
+  : key === "salt_g" ? formatSalt(value)
+  : format(value);
 
 // Compares exactly two foods, per 100g (same basis as every other nutrition
 // table in the app — no serving-size input). Deliberately not N-way: a fixed
@@ -74,10 +82,13 @@ export function NutritionCompareView() {
           </thead>
           <tbody>
             {ROWS.map(({ key, label }) => {
-              const a = foodA ? (foodA[key] as number) : undefined;
-              const b = foodB ? (foodB[key] as number) : undefined;
-              const aHigher = a !== undefined && b !== undefined && a > b;
-              const bHigher = a !== undefined && b !== undefined && b > a;
+              const a = foodA ? (foodA[key] as number | null | undefined) : undefined;
+              const b = foodB ? (foodB[key] as number | null | undefined) : undefined;
+              // Sugar and salt before their columns exist in the database.
+              if (a === undefined && b === undefined) return null;
+              // An unknown value (null) is never called lower or higher.
+              const aHigher = a != null && b != null && a > b;
+              const bHigher = a != null && b != null && b > a;
               return (
                 <tr key={key} className="border-b border-border/60">
                   <td className="py-2 pr-2 text-muted-foreground">{label}</td>
@@ -87,7 +98,7 @@ export function NutritionCompareView() {
                       aHigher && "rounded bg-secondary text-amber-600"
                     )}
                   >
-                    {a !== undefined ? format(a) : "—"}
+                    {cellText(key, a)}
                   </td>
                   <td
                     className={cn(
@@ -95,13 +106,16 @@ export function NutritionCompareView() {
                       bHigher && "rounded bg-secondary text-amber-600"
                     )}
                   >
-                    {b !== undefined ? format(b) : "—"}
+                    {cellText(key, b)}
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        {[foodA, foodB].some((f) => f?.sugar_g !== undefined) && (
+          <p className="px-1 pt-2 text-xs text-muted-foreground">{SUGAR_SALT_NOTE}</p>
+        )}
 
         <div className="mt-4 inline-flex items-center gap-1 rounded-lg bg-accent/50 p-1">
           <button

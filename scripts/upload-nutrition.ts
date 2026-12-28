@@ -15,6 +15,8 @@ type Row = {
   fat_g: number;
   carbs_g: number;
   fiber_g?: number;
+  sugar_g?: number;
+  salt_g?: number;
   source?: string;
   preparation_state?: string;
   is_active?: boolean;
@@ -40,6 +42,11 @@ function assertRow(row: unknown, index: number): asserts row is Row {
   }
   if (r.fiber_g !== undefined && (typeof r.fiber_g !== "number" || !Number.isFinite(r.fiber_g))) {
     throw new Error(`row ${index} (${r.name_tr}): fiber_g must be a finite number`);
+  }
+  for (const field of ["sugar_g", "salt_g"]) {
+    if (r[field] !== undefined && (typeof r[field] !== "number" || !Number.isFinite(r[field]))) {
+      throw new Error(`row ${index} (${r.name_tr}): ${field} must be a finite number or left out`);
+    }
   }
   if (r.aliases !== undefined) {
     if (!Array.isArray(r.aliases) || r.aliases.some((a) => typeof a !== "string")) {
@@ -74,6 +81,9 @@ async function main() {
       fat_g: row.fat_g,
       carbs_g: row.carbs_g,
       fiber_g: row.fiber_g ?? 0,
+      // Left out in the JSON = unknown, stored as null and never as 0.
+      sugar_g: row.sugar_g ?? null,
+      salt_g: row.salt_g ?? null,
       source: row.source,
       preparation_state: row.preparation_state,
       is_active: row.is_active,
