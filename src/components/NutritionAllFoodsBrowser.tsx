@@ -4,7 +4,7 @@ import { useFoodCatalog } from "@/hooks/useFoodCatalog";
 import { groupByCategory } from "@/lib/categorization/categories";
 import type { Nutrition } from "@/lib/nutrition";
 import { Input } from "@/components/ui/input";
-import { Cell } from "@/components/NutritionTableCell";
+import { Cell, SUGAR_SALT_NOTE, format, formatSalt } from "@/components/NutritionTableCell";
 
 // Browses/searches the whole nutrition table, independent of the active
 // list. The catalog is loaded once in full (useFoodCatalog already owns that
@@ -59,6 +59,9 @@ export function AllFoodsBrowser() {
       <p className="ledger px-1 pb-1 pt-4 text-xs uppercase tracking-widest text-muted-foreground">
         {query.trim() ? `${filtered.length} sonuç` : `${filtered.length} besin · 100 g başına`}
       </p>
+      {foods.some(hasSugarSalt) && (
+        <p className="px-1 pb-1 text-xs text-muted-foreground">{SUGAR_SALT_NOTE}</p>
+      )}
 
       {status === "loading" && (
         <p className="px-1 py-8 text-sm text-muted-foreground">Yükleniyor…</p>
@@ -80,6 +83,24 @@ export function AllFoodsBrowser() {
         <FoodCategorySection key={category.id} label={category.label} rows={rows} />
       ))}
     </div>
+  );
+}
+
+// undefined = the database has no such columns yet, so nothing is shown at all.
+const hasSugarSalt = (n: Nutrition) => n.sugar_g !== undefined || n.salt_g !== undefined;
+
+// A line under the name rather than two more columns: seven number columns do
+// not fit a phone, and "Ş" / "T" headers would need explaining.
+function SugarSaltLine({ food }: { food: Nutrition }) {
+  if (!hasSugarSalt(food)) return null;
+  return (
+    <span className="mt-0.5 block text-xs text-muted-foreground">
+      {food.sugar_g == null && food.salt_g == null
+        ? "Şeker, tuz bilinmiyor"
+        : `Şeker ${food.sugar_g == null ? "bilinmiyor" : `${format(food.sugar_g)} g`} · Tuz ${
+            food.salt_g == null ? "bilinmiyor" : `${formatSalt(food.salt_g)} g`
+          }`}
+    </span>
   );
 }
 
@@ -114,6 +135,7 @@ function FoodCategorySection({
                 {n.preparation_state && (
                   <span className="mt-0.5 block text-xs text-muted-foreground">{n.preparation_state}</span>
                 )}
+                <SugarSaltLine food={n} />
                 {n.source && (
                   <details className="mt-0.5 text-xs text-muted-foreground">
                     <summary className="cursor-pointer">Kaynak</summary>

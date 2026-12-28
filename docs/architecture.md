@@ -276,10 +276,10 @@ future policy is written to re-query its own table. The full root-cause writeup 
 _Verified against code: 2026-09-21 @ 6f93963 (grep of `supabase/*.sql`); confirm a table's current shape in the
 migration itself._
 
-**Schema authority.** The schema is the numbered migration files `supabase/01`–`33`, applied by hand in order
+**Schema authority.** The schema is the numbered migration files `supabase/01`–`36`, applied by hand in order
 (see [operations.md](operations.md) § External configuration). There is **no single canonical schema file**:
 `01-schema.sql` holds only the early tables (`lists` and `items` are unused today), and the repo has **no
-`CREATE TABLE` for `nutrition`** (only `ALTER`s and RLS in `14`, `16`, `24`, `29`), so the database cannot be rebuilt from
+`CREATE TABLE` for `nutrition`** (only `ALTER`s and RLS in `14`, `16`, `24`, `29`, `36`), so the database cannot be rebuilt from
 the repo alone. (`meal_entries` is created in both `01` and `07`, on purpose: `07` does `drop table if exists`
 first and redefines it, so a fresh install in order still works — but re-running `07` on a database that holds
 meal entries deletes them.) The columns `nutrition` is read with are visible in `api/nutrition.ts` (`SELECT_COLS`),
@@ -301,7 +301,7 @@ read the migration that creates or alters the table.
 | `saved_meals` (per user) | `28` | `28` | `personal-plan.ts` (`/api/saved-meals`) |
 | `weight_entries` (per user and plan) | `33` | `33` | `personal-plan.ts` (`/api/weight-entries`) |
 | `workout_days` (per user and plan), `workout_exercises`, `workout_sets` | `35` | `35` | `personal-plan.ts` (`/api/workouts`) |
-| `nutrition` (global) | no CREATE in repo; `14`, `16`, `29` alter | `24` (SELECT only) | `nutrition.ts` |
+| `nutrition` (global) | no CREATE in repo; `14`, `16`, `29`, `36` alter | `24` (SELECT only) | `nutrition.ts` |
 | `app_private.nutrition_polish_20261029_backup` | `29` | RLS on, no policy; all grants revoked | none (rollback snapshot + applied marker) |
 | `app_users` | `03` | RLS on, no policy (service role only) | `lib/auth.ts`, `auth-google.ts` |
 | `auth_user_map` | `19` | RLS on, no policy (service role only) | `lib/auth.ts` |
@@ -462,8 +462,13 @@ their original grams. `buildNutritionMap` (`src/lib/nutrition.ts`) follows only 
 never fuzzy matching. The equivalence arrays let a food-level exclusion recorded against either twin block
 both (`matchesFoodIdentity` in `src/lib/foodExclusions.ts`); they are set by the migration against real
 database ids, so a plain seed upload is not a substitute for it. Allergen-class mappings are added only as
-known `present`; absence is never inferred. Until 29 is applied, `api/nutrition.ts` retries with the legacy
-column list on a missing-column error only. Data decisions and sources: `data/catalog-review-2026-10-29.md`.
+known `present`; absence is never inferred. Until 36 or 29 is applied, `api/nutrition.ts` retries with the
+older column lists on a missing-column error only. Data decisions and sources: `data/catalog-review-2026-10-29.md`.
+
+**Sugar and salt (`supabase/36-nutrition-sugar-salt.sql`).** `sugar_g` (total sugar) and `salt_g` (salt, not sodium)
+per 100 g are nullable: `null` is unknown and reads "bilinmiyor", never 0; `undefined` means the database has no such
+column yet, and nothing is shown. Besin Değerleri's list and Karşılaştır show them. They are not in day totals,
+targets or the comparison charts, because an unknown value would count as zero there. Sources: `data/README.md`.
 
 `docs/nutrition-prompt.md` is a copy-paste LLM prompt for turning free-form nutrition text into the
 row JSON both expect.

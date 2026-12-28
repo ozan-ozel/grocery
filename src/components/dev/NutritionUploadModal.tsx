@@ -92,6 +92,12 @@ function validateBulk(input: unknown[]): NutritionWrite[] | { error: string } {
     if (fiber !== undefined && (typeof fiber !== "number" || !Number.isFinite(fiber))) {
       return { error: `Satır ${i + 1} (${r.name_tr}): fiber_g sayı olmalı.` };
     }
+    for (const key of ["sugar_g", "salt_g"] as const) {
+      const value = r[key];
+      if (value !== undefined && value !== null && (typeof value !== "number" || !Number.isFinite(value))) {
+        return { error: `Satır ${i + 1} (${r.name_tr}): ${key} sayı ya da null olmalı.` };
+      }
+    }
     const aliases = Array.isArray(r.aliases)
       ? r.aliases.filter((a): a is string => typeof a === "string")
       : [];
@@ -103,6 +109,8 @@ function validateBulk(input: unknown[]): NutritionWrite[] | { error: string } {
       fat_g: r.fat_g as number,
       carbs_g: r.carbs_g as number,
       fiber_g: typeof fiber === "number" ? fiber : 0,
+      ...(r.sugar_g !== undefined ? { sugar_g: r.sugar_g as number | null } : {}),
+      ...(r.salt_g !== undefined ? { salt_g: r.salt_g as number | null } : {}),
       ...(typeof r.source === "string" ? { source: r.source } : {}),
       ...(typeof r.preparation_state === "string" ? { preparation_state: r.preparation_state } : {}),
     });

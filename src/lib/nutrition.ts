@@ -16,6 +16,11 @@ export type Nutrition = {
   fat_g: number;
   carbs_g: number;
   fiber_g: number;
+  // Total sugar and salt (not sodium) per 100 g. null = unknown, shown as
+  // "bilinmiyor", never as 0; undefined = the database has no such column yet
+  // (supabase/36-nutrition-sugar-salt.sql).
+  sugar_g?: number | null;
+  salt_g?: number | null;
   // Optional: only populated on paths that fetch it (browseNutrition now
   // does — see pickNutrition). Lets a catalog built from a browse response
   // resolve alias spellings too, not just exact name_tr (Phase 9 §20.6 C5:
@@ -275,6 +280,8 @@ function prepareRow(row: NutritionWrite) {
     fat_g: row.fat_g,
     carbs_g: row.carbs_g,
     fiber_g: row.fiber_g,
+    ...(row.sugar_g !== undefined ? { sugar_g: row.sugar_g } : {}),
+    ...(row.salt_g !== undefined ? { salt_g: row.salt_g } : {}),
     ...(row.source !== undefined ? { source: row.source } : {}),
     ...(row.preparation_state !== undefined ? { preparation_state: row.preparation_state } : {}),
   };
@@ -329,6 +336,8 @@ function pickNutrition(row: ApiRow): Nutrition {
     fat_g: row.fat_g,
     carbs_g: row.carbs_g,
     fiber_g: row.fiber_g,
+    sugar_g: row.sugar_g,
+    salt_g: row.salt_g,
     // Previously dropped here, which made browseNutrition (and anything
     // built from it, e.g. useFoodCatalog's map) alias-blind while
     // fetchNutrition's POST-by-name path already resolved aliases.

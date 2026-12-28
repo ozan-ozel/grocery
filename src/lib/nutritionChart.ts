@@ -2,9 +2,9 @@ import type { Nutrition } from "@/lib/nutrition";
 
 export type NutritionAxis = { key: keyof Nutrition; label: string; unit: string };
 
-// Same five nutrients shown in NutritionCompareView's table, in the same
-// order — the only ones the data model tracks (see src/lib/nutrition.ts),
-// so there's nothing else reliable to add as a sixth axis/bar group. Shared
+// The five nutrients every food has a value for, in the order of
+// NutritionCompareView's table. Sugar and salt stay out: they can be unknown,
+// and a chart would draw that as zero. Shared
 // between the radar and bar chart so both stay numerically consistent.
 export const NUTRITION_AXES: NutritionAxis[] = [
   { key: "kcal_per_100", label: "Kalori", unit: "kcal" },
