@@ -13,10 +13,10 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
 
 ## Current State
 
-- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `eaf9e1f` (merge of
-  `fix/notebook-ink-colour`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
+- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `e7b3fb1` (merge of
+  `feature/sugar-salt`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
-- **Built 2026-12-28 on `feature/sugar-salt`, not deployed — sugar and salt:** Besin Değerleri shows total sugar and
+- **Shipped and deployed 2026-12-28 — sugar and salt, waiting for migration 36:** Besin Değerleri shows total sugar and
   salt per 100 g in the list and in Karşılaştır; unknown values read "bilinmiyor". `supabase/36-nutrition-sugar-salt.sql`
   adds the columns and the values (86 of 98 active foods have sugar, 93 have salt) and is **not applied yet**; until
   then the app shows neither. No daily total. Checked locally at phone width, light and dark, with the seed's values.
