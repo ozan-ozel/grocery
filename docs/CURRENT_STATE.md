@@ -9,14 +9,19 @@ architecture document, roadmap, or task archive. The historical record of past s
 ## Current Objective
 
 The training notebook, its new look, frequent foods and the calmer boot splash are deployed. Allergy
-warnings in the Meal Plan's food list are built, not deployed. Checks on a real phone remain.
+warnings in the Meal Plan's food list are deployed too. Checks on a real phone remain.
 
 ## Current State
 
-- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `5eec7b4` (merge of
-  `feature/frequent-foods`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
+- **Repo (2026-12-27):** before this commit, `master` = `origin/master` = `c1949fe` (merge of
+  `feature/allergy-warnings-ui`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
-- **Built 2026-12-27 on `feature/allergy-warnings-ui`, not deployed:** foods marked "Alerjim var" (or known to be in such
+- **Built 2026-12-28 on `feature/notebook-cards`, not deployed:** the closed notebook card lists seven days before "+N
+  gün"; a move's sheet has a back arrow to the board, and its X now closes the whole notebook; lists on the board are
+  framed in their day's colour with a tint fading downwards, and move cards have an ink mark beside the name; planned foods
+  that match a marked allergy carry an "Alerji" badge. No migration. Checked locally at phone
+  width, light and dark.
+- **Shipped and deployed 2026-12-28 — allergy warnings:** foods marked "Alerjim var" (or known to be in such
   a group) carry a written warning in the "Ürünler" list and search, and adding one asks once more. Foods whose group is
   unknown (most of the catalog) are not flagged one by one; a note on the list says no warning does not mean safe.
   No migration. Checked locally at phone width, light and dark.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ComponentChildren } from "preact";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { SheetDragHandle } from "@/components/ui/sheet-drag-handle";
 import { useSwipeToDismiss } from "@/hooks/useSwipeToDismiss";
 
@@ -10,6 +10,9 @@ type Props = {
   // Id for the title element, so the dialog's aria-labelledby has a target.
   titleId: string;
   onClose: () => void;
+  // Shows a back arrow before the title, for a sheet opened from another one.
+  onBack?: () => void;
+  backLabel?: string;
   // A swipe down first rests the sheet at half height (see useSwipeToDismiss).
   // For tall sheets whose content can shrink (min-h-0).
   twoStage?: boolean;
@@ -41,7 +44,7 @@ const CLOSE_MS = 200;
 // The sheet's own bottom padding (p-5).
 const PADDING_BOTTOM_PX = 20;
 
-export function BottomSheet({ title, titleId, onClose, twoStage = false, className = "", children }: Props) {
+export function BottomSheet({ title, titleId, onClose, onBack, backLabel = "Geri", twoStage = false, className = "", children }: Props) {
   const { sheetRef, dragY, isDragging, half } = useSwipeToDismiss(onClose, twoStage);
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -98,8 +101,18 @@ export function BottomSheet({ title, titleId, onClose, twoStage = false, classNa
         }
         className={`relative z-10 flex max-h-[calc(100%-1rem)] w-full flex-col rounded-t-2xl border border-border bg-card p-5 pt-2 starting:translate-y-full ${isDragging ? "" : "transition-transform duration-200"} ${closing ? "pointer-events-none translate-y-full ease-in" : "ease-out"} ${className}`}>
         <SheetDragHandle />
-        <div className="mb-4 flex shrink-0 items-center justify-between">
-          <h2 id={titleId} className="text-lg font-semibold text-foreground">
+        <div className="mb-4 flex shrink-0 items-center gap-2">
+          {onBack && (
+            <button
+              type="button"
+              data-sheet-no-drag
+              onClick={onBack}
+              aria-label={backLabel}
+              className="-ml-2 shrink-0 rounded-md p-2 text-foreground transition-colors hover:bg-accent active:bg-accent">
+              <ArrowLeft className="size-5" />
+            </button>
+          )}
+          <h2 id={titleId} className="min-w-0 flex-1 break-words text-lg font-semibold text-foreground">
             {title}
           </h2>
           <button
@@ -107,7 +120,7 @@ export function BottomSheet({ title, titleId, onClose, twoStage = false, classNa
             data-sheet-no-drag
             onClick={requestClose}
             aria-label="Kapat"
-            className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent active:bg-accent hover:text-foreground active:text-foreground">
+            className="shrink-0 rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent active:bg-accent hover:text-foreground active:text-foreground">
             <X className="size-5" />
           </button>
         </div>

@@ -599,7 +599,7 @@ UI: `WorkoutNotebookCard` (shown when `WeightLogCard` is), `WorkoutBoardSheet`, 
 entered on the board itself (`WorkoutSetForm` inside a card, `WorkoutMoveForm` for a new move with its first set) or
 in the move's sheet; the list with an open form or menu is wider than the others. The chart's
 point for a date is its best single set, never a total. Pure helpers are in `src/lib/workoutLog.ts`. A day's colour is
-its place in the order (`PenMark.tsx`, the `--pen-1…7` tokens in `src/index.css`), never stored; the squared paper is the
+its place in the order (`penColor` in `PenMark.tsx`, set as `--pen` on each list for `.notebook-list` / `.notebook-card`, the `--pen-1…7` tokens in `src/index.css`), never stored; the squared paper is the
 `.graph-paper` class, passed to the sheet through `BottomSheet`'s `className`.
 
 ### Saved meals (Yemeklerim)
@@ -675,6 +675,7 @@ evening suggestions still count the whole plan (`useMealPlan.eatenNutrition(eate
 marks a food excluded as `allergy`, or `present` in a class excluded as `allergy`, in words, and Ekle then asks once more.
 A class status of UNKNOWN is said once above the list and again on the picked food, never as a warning per food: most of
 the catalog is unmapped, so that would bury the real ones. No warning is never presented as safe.
+Planned foods that match carry an `AllergyBadge`, as does a folded meal holding one, by the viewer's own marks.
 
 **Frequent foods.** The "Ürünler" sheet (`FoodSearchModal`) opens with up to eight foods the household picked one by
 one in the last 30 days, recent and often first, each with its last amount filled in (`src/hooks/useFrequentFoods.ts`).

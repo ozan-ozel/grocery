@@ -31,7 +31,9 @@ type Props = {
   store: WorkoutStore;
   exercise: WorkoutExercise;
   dayName: string;
-  // Closes to the board.
+  // To the board.
+  onBack: () => void;
+  // Closes the notebook.
   onClose: () => void;
 };
 
@@ -137,6 +139,7 @@ export function WorkoutExerciseSheet({
   store,
   exercise,
   dayName,
+  onBack,
   onClose,
 }: Props) {
   const today = localToday();
@@ -247,8 +250,13 @@ export function WorkoutExerciseSheet({
   }
 
   return (
-    <BottomSheet title={exercise.name} titleId="workout-exercise-title" onClose={onClose}>
-      <p className="-mt-3 mb-4 shrink-0 text-xs text-muted-foreground">{dayName}</p>
+    <BottomSheet
+      title={exercise.name}
+      titleId="workout-exercise-title"
+      onBack={onBack}
+      backLabel="Antrenman defterine dön"
+      onClose={onClose}>
+      <p className="-mt-3 mb-4 ml-9 shrink-0 text-xs text-muted-foreground">{dayName}</p>
       <div className="-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1">
         <WorkoutStatus state={state} store={store} />
         <section>

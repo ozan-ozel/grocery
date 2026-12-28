@@ -3,7 +3,7 @@
 // order. Decorative: the day's name always stands beside them.
 const PEN_COUNT = 7;
 
-const penColor = (index: number) => `var(--pen-${(index % PEN_COUNT) + 1})`;
+export const penColor = (index: number) => `var(--pen-${(index % PEN_COUNT) + 1})`;
 
 // Back-and-forth strokes, drawn in a 100-wide box and stretched to the list.
 const STROKES = [

@@ -12,11 +12,12 @@ import type { PlanSlot } from "@/lib/mealPersonalization";
 import { localToday, relativeDay } from "@/lib/weightLog";
 import { daysInOrder, exercisesOf, latestTraining, shortDayNames, shortNames } from "@/lib/workoutLog";
 
-const DAYS_SHOWN = 4;
+// A full week; longer notebooks end with "+N gün".
+const DAYS_SHOWN = 7;
 
 // "Antrenman defteri" on Kişisel Plan: the days with their moves in short, and
 // the last training. Tapping anywhere on the card opens the board; a move opened
-// there takes the board's place until it closes.
+// there takes the board's place; its back arrow returns to the board.
 export function WorkoutNotebookCard({ userId, plan }: { userId: string; plan: PlanSlot }) {
   const { store, ...state } = useWorkoutNotebook(userId, plan);
   const { notebook } = state;
@@ -121,7 +122,8 @@ export function WorkoutNotebookCard({ userId, plan }: { userId: string; plan: Pl
           store={store}
           exercise={exercise}
           dayName={notebook.days.find(day => day.id === exercise.dayId)?.name ?? ""}
-          onClose={() => setExerciseId(null)}
+          onBack={() => setExerciseId(null)}
+          onClose={() => setOpen(false)}
         />
       )}
       {open && notebook && !exercise && (
