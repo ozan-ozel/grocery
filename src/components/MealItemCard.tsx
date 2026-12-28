@@ -3,6 +3,7 @@ import { Pencil, ShoppingCart, X } from "lucide-react";
 import type { MealItem } from "@/lib/localMealPlan";
 import type { Nutrition } from "@/lib/nutrition";
 import { scaleNutrition } from "@/lib/mealNutrition";
+import { AllergyBadge } from "@/components/AllergyBadge";
 import { parseDecimal, sanitizeDecimal } from "@/lib/decimal";
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
   onToggleShoppingList: () => void;
   // DEC-069: e.g. "Parti · 12 Eyl" when this entry was drawn from a batch.
   batchLabel?: string;
+  // Why this food matches an allergy the person marked, if it does.
+  allergy?: string | null;
 };
 
 export function MealItemCard({
@@ -24,6 +27,7 @@ export function MealItemCard({
   isOnShoppingList,
   onToggleShoppingList,
   batchLabel,
+  allergy,
 }: Props) {
   const [isEditing, setIsEditing] = useState(false);
   const [draftQuantity, setDraftQuantity] = useState(String(item.quantityG));
@@ -106,6 +110,7 @@ export function MealItemCard({
             ) : (
               <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                 <span>{item.quantityG}g</span>
+                {allergy && <AllergyBadge reason={allergy} />}
                 {batchLabel && (
                   <span className="rounded-full bg-accent/50 px-2 py-0.5 text-[10px] font-medium text-foreground">
                     {batchLabel}

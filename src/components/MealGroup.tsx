@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { ComponentChildren } from "preact";
 import { ChevronDown, ChevronRight, Pencil } from "lucide-react";
+import { AllergyBadge } from "@/components/AllergyBadge";
 import type { MealGroupSource } from "@/lib/mealGroups";
 
 type Props = {
@@ -11,6 +12,9 @@ type Props = {
   // Present only for a "saved" (Yemeklerim) group — built-in and evening
   // groups have no meal of the user's own to edit.
   onEdit?: () => void;
+  // The first allergy reason among its foods; shown while folded, when their own
+  // badges are out of sight.
+  allergy?: string | null;
   children: ComponentChildren;
 };
 
@@ -29,7 +33,7 @@ const SOURCE_CLASS: Record<MealGroupSource, string> = {
 // light tint + thin outline rather than a second heavy box. Collapsible so a
 // long meal (many ingredients) doesn't dominate the slot — collapsed still
 // shows the name and total kcal.
-export function MealGroup({ name, kcal, source, onEdit, children }: Props) {
+export function MealGroup({ name, kcal, source, onEdit, allergy, children }: Props) {
   const [expanded, setExpanded] = useState(true);
   return (
     <div className={`space-y-2 rounded-lg border p-2 ${SOURCE_CLASS[source]}`}>
@@ -47,6 +51,7 @@ export function MealGroup({ name, kcal, source, onEdit, children }: Props) {
           <h4 className="min-w-0 truncate text-sm font-semibold text-foreground">{name}</h4>
         </button>
         <div className="flex shrink-0 items-center gap-2">
+          {!expanded && allergy && <AllergyBadge reason={allergy} />}
           <p className="text-xs text-muted-foreground">{Math.round(kcal)} kcal</p>
           {onEdit && (
             <button

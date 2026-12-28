@@ -21,6 +21,8 @@ type Props = {
   // DEC-069: shown only when there is batch food left to add.
   onSelectBatch?: () => void;
   batchLabelFor?: (item: MealItem) => string | undefined;
+  // Why a food matches an allergy the person marked, or null.
+  allergyFor: (foodId: string) => string | null;
   // Resolves a mealId to the meal's display name and source (built-in, saved
   // or evening pattern). An id that resolves to nothing is not carded.
   mealNameFor: (mealId: string) => MealGroupInfo | undefined;
@@ -57,6 +59,7 @@ export function MealContainer({
   onToggleShoppingList,
   onSelectBatch,
   batchLabelFor,
+  allergyFor,
   mealNameFor,
   onEditSavedMeal,
   onClear,
@@ -80,6 +83,7 @@ export function MealContainer({
       isOnShoppingList={isOnShoppingList(item.foodId)}
       onToggleShoppingList={() => onToggleShoppingList(item)}
       batchLabel={batchLabelFor?.(item)}
+      allergy={allergyFor(item.foodId)}
     />
   );
 
@@ -144,6 +148,7 @@ export function MealContainer({
                 name={group.name}
                 source={group.source}
                 kcal={calculateItemsNutrition(group.items, catalog).kcal}
+                allergy={group.items.map(item => allergyFor(item.foodId)).find(Boolean)}
                 onEdit={
                   group.source === "saved" && onEditSavedMeal
                     ? () => onEditSavedMeal(group.mealId)

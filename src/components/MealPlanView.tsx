@@ -48,6 +48,7 @@ import {
 } from "@/lib/eveningRecommend";
 import { batchDateLabel, hasRemaining } from "@/lib/preparationBatch";
 import type { LoggedEntry } from "@/hooks/useRemainingToday";
+import { allergyWarning } from "@/lib/foodExclusions";
 import { useFrequentFoods } from "@/hooks/useFrequentFoods";
 import type { MealGroupInfo } from "@/lib/mealGroups";
 import type { List } from "@/lib/store";
@@ -537,6 +538,16 @@ export function MealPlanView({
                       : undefined
                   }
                   batchLabelFor={batchLabelFor}
+                  allergyFor={foodId => {
+                    const food = catalogMap.get(foodId);
+                    return food
+                      ? allergyWarning(
+                          personalizationProfile.foodExclusions,
+                          personalizationProfile.allergenExclusions,
+                          food,
+                        )
+                      : null;
+                  }}
                   mealNameFor={id => mealInfoById.get(id)}
                   onEditSavedMeal={id => {
                     setActiveSlot(slot);
