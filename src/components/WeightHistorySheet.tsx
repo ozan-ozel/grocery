@@ -48,7 +48,8 @@ export function WeightHistorySheet({ plan, entries, planWeightKg, onChanged, onC
           onChanged(result);
           setEditing(null);
         }}
-        onClose={() => setEditing(null)}
+        onBack={() => setEditing(null)}
+        onClose={onClose}
       />
     );
   }
@@ -63,7 +64,8 @@ export function WeightHistorySheet({ plan, entries, planWeightKg, onChanged, onC
           onChanged(result);
           setPasting(false);
         }}
-        onClose={() => setPasting(false)}
+        onBack={() => setPasting(false)}
+        onClose={onClose}
       />
     );
   }

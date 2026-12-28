@@ -432,7 +432,13 @@ function MealsSheetBody({
   ];
 
   return (
-    <BottomSheet title={title} titleId="meals-sheet-title" twoStage onClose={onClose}>
+    <BottomSheet
+      title={title}
+      titleId="meals-sheet-title"
+      twoStage
+      onBack={view.kind === "form" ? () => setView({ kind: "list" }) : undefined}
+      backLabel="Yemeklere dön"
+      onClose={onClose}>
       {view.kind === "form" ? (
         <SavedMealForm
           foods={foods}

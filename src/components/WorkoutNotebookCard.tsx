@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PenDot } from "@/components/PenMark";
 import { WorkoutBoardSheet } from "@/components/WorkoutBoardSheet";
 import { WorkoutExerciseSheet } from "@/components/WorkoutExerciseSheet";
+import { WorkoutPasteSheet } from "@/components/WorkoutPasteSheet";
 import { WorkoutNotebookSkeleton } from "@/components/WorkoutNotebookSkeleton";
 import { WorkoutStatus } from "@/components/WorkoutStatus";
 import { useWorkoutNotebook } from "@/hooks/useWorkoutNotebook";
@@ -24,6 +25,8 @@ export function WorkoutNotebookCard({ userId, plan }: { userId: string; plan: Pl
   const [open, setOpen] = useState(false);
   const [startAdding, setStartAdding] = useState(false);
   const [exerciseId, setExerciseId] = useState<string | null>(null);
+  // The paste form, over the board or the open move.
+  const [pasting, setPasting] = useState(false);
   // The list the board returns to after a move was open.
   const [focusDayId, setFocusDayId] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -40,6 +43,7 @@ export function WorkoutNotebookCard({ userId, plan }: { userId: string; plan: Pl
     setStartAdding(adding);
     setFocusDayId(null);
     setExerciseId(null);
+    setPasting(false);
     setOpen(true);
   }
 
@@ -114,7 +118,18 @@ export function WorkoutNotebookCard({ userId, plan }: { userId: string; plan: Pl
           <WorkoutStatus state={state} store={store} />
         </div>
       </div>
-      {open && notebook && exercise && (
+      {open && notebook && pasting && (
+        <WorkoutPasteSheet
+          notebook={notebook}
+          store={store}
+          exercise={exercise ?? null}
+          onSaved={() => setPasting(false)}
+          onBack={() => setPasting(false)}
+          backLabel={exercise ? "Harekete dön" : "Antrenman defterine dön"}
+          onClose={() => setOpen(false)}
+        />
+      )}
+      {open && notebook && !pasting && exercise && (
         <WorkoutExerciseSheet
           key={exercise.id}
           state={state}
@@ -122,17 +137,22 @@ export function WorkoutNotebookCard({ userId, plan }: { userId: string; plan: Pl
           store={store}
           exercise={exercise}
           dayName={notebook.days.find(day => day.id === exercise.dayId)?.name ?? ""}
+          onPaste={() => setPasting(true)}
           onBack={() => setExerciseId(null)}
           onClose={() => setOpen(false)}
         />
       )}
-      {open && notebook && !exercise && (
+      {open && notebook && !pasting && !exercise && (
         <WorkoutBoardSheet
           state={state}
           notebook={notebook}
           store={store}
           startAdding={startAdding}
           focusDayId={focusDayId}
+          onPaste={() => {
+            setStartAdding(false);
+            setPasting(true);
+          }}
           onOpenExercise={item => {
             setStartAdding(false);
             setFocusDayId(item.dayId);

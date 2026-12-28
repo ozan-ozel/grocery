@@ -2,12 +2,11 @@
 // weights. Nothing is guessed silently: every non-empty line comes back either
 // read or with the reason it was not, and the sheet shows them before saving.
 import { parseDecimal } from "./decimal";
+import { EARLIEST, monthNumber, resolveDate } from "./pastedText";
 import { WEIGHT_RANGE, type WeightEntry } from "./weightLog";
 
 // One request's limit; same as WEIGHT_IMPORT_MAX in api/personal-plan.ts.
 export const PASTE_MAX_ENTRIES = 500;
-
-const EARLIEST = "2000-01-01";
 
 export type PasteProblem = "unreadable" | "date" | "future" | "range";
 
@@ -17,33 +16,6 @@ export type PasteRow =
   // A later line has the same date and is the one used.
   | { kind: "repeated"; date: string; weightKg: number }
   | { kind: "problem"; problem: PasteProblem; line: string };
-
-const MONTHS = [
-  "ocak", "subat", "mart", "nisan", "mayis", "haziran",
-  "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik",
-];
-
-// "Şubat", "SUBAT" and "şub" compare equal.
-function fold(text: string): string {
-  return text
-    .toLocaleLowerCase("tr")
-    .replace(/ı/g, "i")
-    .replace(/ş/g, "s")
-    .replace(/ğ/g, "g")
-    .replace(/ü/g, "u");
-}
-
-function monthNumber(word: string): number {
-  const name = fold(word);
-  return name.length < 3 ? 0 : MONTHS.findIndex((month) => month.startsWith(name)) + 1;
-}
-
-// YYYY-MM-DD, or null for a day that does not exist (31.02).
-function isoDate(year: number, month: number, day: number): string | null {
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-  return date.toISOString().slice(0, 10);
-}
 
 type DateMatch = { year: string | undefined; month: number; day: number; rest: string };
 
@@ -58,18 +30,6 @@ function matchDate(line: string): DateMatch | null {
   m = /^(\d{1,2})\s+(\p{L}+)\.?(?:\s+(\d{4}))?(?!\d)(.*)$/u.exec(line);
   if (m && monthNumber(m[2]) > 0)
     return { year: m[3], month: monthNumber(m[2]), day: Number(m[1]), rest: m[4] };
-  return null;
-}
-
-// A date without a year is its latest occurrence that is not in the future.
-function resolveDate({ year, month, day }: DateMatch, today: string): string | null {
-  if (year !== undefined) return isoDate(Number(year.length === 2 ? `20${year}` : year), month, day);
-  const thisYear = Number(today.slice(0, 4));
-  // 29.02 can be up to eight years back.
-  for (let y = thisYear; y >= thisYear - 8; y--) {
-    const date = isoDate(y, month, day);
-    if (date && date <= today) return date;
-  }
   return null;
 }
 

@@ -32,6 +32,7 @@ type Props = {
   // The list to scroll to: the one whose move was just open.
   focusDayId: string | null;
   onOpenExercise: (exercise: WorkoutExercise) => void;
+  onPaste: () => void;
   onClose: () => void;
 };
 
@@ -57,6 +58,7 @@ export function WorkoutBoardSheet({
   startAdding,
   focusDayId,
   onOpenExercise,
+  onPaste,
   onClose,
 }: Props) {
   // The one open menu, by its list's or card's id.
@@ -301,6 +303,16 @@ export function WorkoutBoardSheet({
     <BottomSheet title="Antrenman defteri" titleId="workout-board-title" twoStage className="graph-paper" onClose={onClose}>
       <div className="flex min-h-0 flex-1 flex-col gap-3">
         <WorkoutStatus state={state} store={store} />
+        {notebook.exercises.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full shrink-0 bg-card"
+            onClick={onPaste}>
+            Eski kayıtları yapıştır
+          </Button>
+        )}
         <div
           ref={boardRef}
           className="-mx-5 flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto overscroll-x-contain px-5">
