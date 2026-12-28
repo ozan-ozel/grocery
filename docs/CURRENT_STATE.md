@@ -13,9 +13,13 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
 
 ## Current State
 
-- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `e7b3fb1` (merge of
-  `feature/sugar-salt`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
+- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `61b3956`; production runs `e7b3fb1` (merge of
+  `feature/sugar-salt`, stamp in `/api/keep-alive`), and only docs changed since. Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
+- **Built 2026-12-28 on `feature/two-stage-sheets`, not deployed — sheets and exclusions:** Kilo geçmişi, Ürünler, Yemekler and the
+  batch sheets open tall at one height and close in two stages, like the notebook. The exclusion reason is asked in a
+  pop-up; the 14 allergen groups cite their regulation. Yemekler says how many meals exclusions hide and why; "Sevmiyorum"
+  for a group no longer hides foods never checked for it. No migration. Checked locally at phone width; light and dark.
 - **Shipped and deployed 2026-12-28 — sugar and salt, waiting for migration 36:** Besin Değerleri shows total sugar and
   salt per 100 g in the list and in Karşılaştır; unknown values read "bilinmiyor". `supabase/36-nutrition-sugar-salt.sql`
   adds the columns and the values (86 of 98 active foods have sugar, 93 have salt) and is **not applied yet**; until
@@ -127,6 +131,9 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
 
 12. **Allergy warnings cover the "Alerjim var" reason only.** "Emin değilim" and old entries with no reason carry no
     warning in the Meal Plan's "Ürünler" list, though `MealFoodPicker` hides such foods. Owner's call.
+
+13. **One allergen group marked "Alerjim var" can hide all 32 ready meals**, because most foods were never checked for it
+    (item 6). Yemekler now says so. Filling the data, or an explicit "show anyway" with a warning, is the owner's call.
 
 ## Next Step
 

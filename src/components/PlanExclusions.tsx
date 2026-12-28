@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { DropdownChevronButton } from "@/components/DropdownChevronButton";
+import { ALLERGEN_SOURCE_FEATURE, SourceBadgeLink } from "@/components/PlanSources";
 import {
   upsertAllergenClassExclusion,
   type ExclusionReason,
@@ -23,6 +25,7 @@ import type { PersonalProfile } from "@/lib/mealPersonalization";
 type Props = {
   profile: PersonalProfile;
   update: ReturnType<typeof useMealPersonalization>["update"];
+  onJumpToSource: (feature: string) => void;
 };
 
 // A user only ever picks one of these four — "unclassified" is a migration
@@ -44,7 +47,7 @@ const REASON_LABEL_SHORT: Record<ExclusionReason, string> = {
 
 // Kişisel Plan's "Önerilmesin" and "Alerjen grubu hariç tut" cards. Both lists
 // are shared by the two plans and save at once, outside the profile's edit mode.
-export function PlanExclusions({ profile, update }: Props) {
+export function PlanExclusions({ profile, update, onJumpToSource }: Props) {
   const { foods } = useFoodCatalog();
   // Display-only resolver for an exclusion chip's foodId: an entry created
   // before Canonical Food Identity holds a bare name_tr string (never a key
@@ -210,18 +213,16 @@ export function PlanExclusions({ profile, update }: Props) {
                 ve emin olmadığın besinler önerilerden tamamen çıkarılır, hassasiyet
                 daha az önerilir, sevmediğin besinler önerilmez.
               </p>
-              {!pendingFood && (
-                <Input
-                  ref={excludeInputRef}
-                  className="mt-2"
-                  placeholder="Besin ara..."
-                  value={excludeQuery}
-                  onInput={(event: Event) =>
-                    setExcludeQuery((event.target as HTMLInputElement).value)
-                  }
-                />
-              )}
-              {!pendingFood && excludeQuery.trim() && excludeMatches.length > 0 && (
+              <Input
+                ref={excludeInputRef}
+                className="mt-2"
+                placeholder="Besin ara..."
+                value={excludeQuery}
+                onInput={(event: Event) =>
+                  setExcludeQuery((event.target as HTMLInputElement).value)
+                }
+              />
+              {excludeQuery.trim() && excludeMatches.length > 0 && (
                 <ul
                   ref={excludeResultsRef}
                   className="mt-1 divide-y divide-border rounded-md border border-border">
@@ -237,7 +238,7 @@ export function PlanExclusions({ profile, update }: Props) {
                   ))}
                 </ul>
               )}
-              {!pendingFood && !excludeQuery.trim() && browsableGroups.length > 0 && (
+              {!excludeQuery.trim() && browsableGroups.length > 0 && (
                 <div className="mt-2 max-h-72 overflow-y-auto rounded-md border border-border">
                   {browsableGroups.map(({ category, rows }) => (
                     <div key={category.id}>
@@ -260,39 +261,6 @@ export function PlanExclusions({ profile, update }: Props) {
                   ))}
                 </div>
               )}
-            {pendingFood && (
-              <div className="mt-2 rounded-md border border-border p-2">
-                <p className="text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {pendingFood.name_tr}
-                  </span>{" "}
-                  — nedeni ne?
-                </p>
-                <div className="mt-2 grid grid-cols-2 gap-1.5">
-                  {REASON_OPTIONS.map(opt => (
-                    <ReasonButton
-                      key={opt.value}
-                      label={opt.label}
-                      onClick={() =>
-                        // Prefer the stable food_id over the mutable name_tr so
-                        // this new entry survives a future rename (Canonical
-                        // Food Identity decision 6); pendingFood is only ever
-                        // set from a resolved catalog row, so name_tr is always
-                        // a safe fallback for anything pre-migration.
-                        addExclusion(pendingFood.food_id ?? pendingFood.name_tr, opt.value)
-                      }
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPendingFood(null)}
-                  className="mt-2 text-xs text-muted-foreground underline underline-offset-2">
-                  Vazgeç
-                </button>
-              </div>
-            )}
-
             {unclassifiedExclusions.length > 0 && (
               <div className="mt-3 space-y-2 rounded-md border border-signal/40 bg-signal/5 p-2">
                 <p className="text-xs font-medium text-foreground">
@@ -380,9 +348,19 @@ export function PlanExclusions({ profile, update }: Props) {
                 göre. Bu, tek bir besini hariç tutmaktan farklıdır: grup eşleşmesi
                 bilinmeyen (henüz değerlendirilmemiş) bir besin de, alerji/emin
                 değilim nedeniyle hariç tutulmuş bir grup için önerilerden çıkarılır —
-                güvenlik için, veri eksikliği asla "güvenli" sayılmaz.
+                güvenlik için, veri eksikliği asla "güvenli" sayılmaz. Çoğu besin
+                henüz değerlendirilmediği için bu, hazır yemeklerin hepsini
+                gizleyebilir.
               </p>
-              {!pendingAllergenClass && availableAllergenClasses.length > 0 && (
+              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                Bu 14 grup, mevzuattaki listenin tamamıdır.
+                <SourceBadgeLink
+                  label="Mevzuat"
+                  feature={ALLERGEN_SOURCE_FEATURE}
+                  onJump={onJumpToSource}
+                />
+              </p>
+              {availableAllergenClasses.length > 0 && (
                 <ul className="mt-2 divide-y divide-border rounded-md border border-border">
                   {availableAllergenClasses.map(id => (
                     <li key={id}>
@@ -395,33 +373,6 @@ export function PlanExclusions({ profile, update }: Props) {
                     </li>
                   ))}
                 </ul>
-              )}
-              {pendingAllergenClass && (
-                <div className="mt-2 rounded-md border border-border p-2">
-                  <p className="text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      {ALLERGEN_CLASS_LABEL_TR[pendingAllergenClass]}
-                    </span>{" "}
-                    — nedeni ne?
-                  </p>
-                  <div className="mt-2 grid grid-cols-2 gap-1.5">
-                    {REASON_OPTIONS.map(opt => (
-                      <ReasonButton
-                        key={opt.value}
-                        label={opt.label}
-                        onClick={() =>
-                          addAllergenExclusion(pendingAllergenClass, opt.value)
-                        }
-                      />
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPendingAllergenClass(null)}
-                    className="mt-2 text-xs text-muted-foreground underline underline-offset-2">
-                    Vazgeç
-                  </button>
-                </div>
               )}
               {profile.allergenExclusions.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -448,7 +399,51 @@ export function PlanExclusions({ profile, update }: Props) {
           </div>
         </div>
       </section>
+
+      {pendingFood && (
+        <ReasonModal
+          name={pendingFood.name_tr}
+          // Prefer the stable food_id over the mutable name_tr so this new
+          // entry survives a future rename (Canonical Food Identity decision
+          // 6); pendingFood is only ever set from a resolved catalog row, so
+          // name_tr is always a safe fallback for anything pre-migration.
+          onPick={reason => addExclusion(pendingFood.food_id ?? pendingFood.name_tr, reason)}
+          onCancel={() => setPendingFood(null)}
+        />
+      )}
+      {pendingAllergenClass && (
+        <ReasonModal
+          name={ALLERGEN_CLASS_LABEL_TR[pendingAllergenClass]}
+          onPick={reason => addAllergenExclusion(pendingAllergenClass, reason)}
+          onCancel={() => setPendingAllergenClass(null)}
+        />
+      )}
     </>
+  );
+}
+
+// Asked over the page, so the list behind stays as it was.
+function ReasonModal({
+  name,
+  onPick,
+  onCancel,
+}: {
+  name: string;
+  onPick: (reason: ExclusionReason) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <ConfirmModal
+      title={name}
+      description="Neden önerilmesin?"
+      cancelLabel="Vazgeç"
+      onCancel={onCancel}>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {REASON_OPTIONS.map(opt => (
+          <ReasonButton key={opt.value} label={opt.label} onClick={() => onPick(opt.value)} />
+        ))}
+      </div>
+    </ConfirmModal>
   );
 }
 

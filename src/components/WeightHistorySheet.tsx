@@ -65,8 +65,8 @@ export function WeightHistorySheet({ plan, entries, onChanged, onClose }: Props)
   }
 
   return (
-    <BottomSheet title="Kilo geçmişi" titleId="weight-history-title" onClose={onClose}>
-      <div className="-m-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1">
+    <BottomSheet title="Kilo geçmişi" titleId="weight-history-title" twoStage onClose={onClose}>
+      <div className="-m-1 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-1">
         {entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">Henüz kayıt yok</p>
         ) : (

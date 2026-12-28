@@ -18,9 +18,10 @@ type Props = {
   // Extra body between the description and the buttons (a choice list, a
   // field, an error line). The buttons stay pinned below it.
   children?: ComponentChildren;
-  confirmLabel: string;
+  // Leave both out when the choice is made in `children`: only cancel shows.
+  confirmLabel?: string;
   cancelLabel: string;
-  onConfirm: () => void;
+  onConfirm?: () => void;
   onCancel: () => void;
   destructive?: boolean;
   // Blocks the confirm button (and only it — cancel always works).
@@ -93,14 +94,16 @@ export function ConfirmModal({
           <Button type="button" variant="quiet" size="sm" onClick={cancel}>
             {cancelLabel}
           </Button>
-          <Button
-            type="button"
-            variant={destructive ? "destructive" : "outline"}
-            size="sm"
-            disabled={confirmDisabled}
-            onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
+          {onConfirm && (
+            <Button
+              type="button"
+              variant={destructive ? "destructive" : "outline"}
+              size="sm"
+              disabled={confirmDisabled}
+              onClick={onConfirm}>
+              {confirmLabel}
+            </Button>
+          )}
         </div>
       </div>
     </div>,

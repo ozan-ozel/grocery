@@ -105,7 +105,9 @@ export function migrateLegacyExclusions(ids: string[]): FoodExclusion[] {
 //
 // Soft tier (intolerance, A1) only escalates on a confirmed PRESENT match —
 // UNKNOWN doesn't need the same conservatism for a restriction the user
-// already chose as non-hard.
+// already chose as non-hard. "Sevmiyorum" (preference) is hard for the food
+// itself, but it is a taste, not a safety restriction, so for a class it also
+// takes a confirmed PRESENT match.
 
 import {
   ALLERGEN_CLASS_LABEL_TR,
@@ -135,7 +137,7 @@ export function upsertAllergenClassExclusion(
 
 type AllergenAwareFood = Parameters<typeof allergenClassStatusForFood>[0];
 
-// Blocks on PRESENT or UNKNOWN, never on CONFIRMED_ABSENT — the
+// Blocks on PRESENT or UNKNOWN (preference: PRESENT only), never on CONFIRMED_ABSENT — the
 // conservative-escalation rule stated above. This is the function that
 // makes "an allergen-class safety exclusion must not be defeated by a
 // food-level allow or omission" (the B3 binding rule) actually hold: a food
@@ -147,11 +149,22 @@ export function hasHardAllergenClassExclusion(
 ): boolean {
   return exclusions
     .filter(e => tierOf(e.reason) === "hard")
-    .some(
-      e =>
-        allergenClassStatusForFood(food, e.allergenClass) !==
-        "confirmed_absent",
-    );
+    .some(e => {
+      const status = allergenClassStatusForFood(food, e.allergenClass);
+      return e.reason === "preference" ? status === "present" : status !== "confirmed_absent";
+    });
+}
+
+// True when a hard-tier class exclusion is known to match, not just UNKNOWN.
+export function hasKnownHardAllergenClass(
+  exclusions: AllergenClassExclusion[],
+  food: AllergenAwareFood,
+): boolean {
+  return exclusions.some(
+    e =>
+      tierOf(e.reason) === "hard" &&
+      allergenClassStatusForFood(food, e.allergenClass) === "present",
+  );
 }
 
 // Only a confirmed PRESENT match flags a soft conflict.

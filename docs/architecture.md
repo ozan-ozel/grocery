@@ -682,6 +682,11 @@ A class status of UNKNOWN is said once above the list and again on the picked fo
 the catalog is unmapped, so that would bury the real ones. No warning is never presented as safe.
 Planned foods that match carry an `AllergyBadge`, as does a folded meal holding one, by the viewer's own marks.
 
+**Meals hidden by exclusions.** A hard allergen-class exclusion drops foods whose status is UNKNOWN as well as PRESENT, so
+one group can hide every ready meal (no food is confirmed free of peanuts, for example). "Sevmiyorum" for a group is a taste, so it
+drops PRESENT foods only (`hasHardAllergenClassExclusion`). The Yemekler sheet says how many meals are hidden and why
+(`countHiddenMeals`, `src/lib/mealMatch.ts`).
+
 **Frequent foods.** The "Ürünler" sheet (`FoodSearchModal`) opens with up to eight foods the household picked one by
 one in the last 30 days, recent and often first, each with its last amount filled in (`src/hooks/useFrequentFoods.ts`).
 It is derived from `meal_entries` (no table or key of its own); entries that came with a meal or a batch do not count,
@@ -781,7 +786,8 @@ The two shared UI patterns every new screen must reuse (`CLAUDE.md`'s `## UI pat
   `useExitTransition`.
   Pass `twoStage` for a tall sheet whose content can shrink: a swipe down first rests it at about half the screen,
   a second closes it, a swipe up restores it, and one long drag closes it at once. Focusing a field or a resize
-  (the keyboard) restores full height. Used by the training notebook's board.
+  (the keyboard) restores full height. Such a sheet always opens at one fixed height (`85vh`), so its main area must be
+  `min-h-0 flex-1`. Used by the training notebook, Kilo geçmişi, and the Meal Plan's Ürünler, Yemekler and batch sheets.
   Form fields inside a sheet: use `Field` (`PersonalPlanFields.tsx`), not `useId`; Preact restarts `useId`'s ids in a
   portaled sheet, so its labels would point at fields on the page behind it.
 

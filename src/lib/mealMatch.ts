@@ -5,6 +5,7 @@ import {
   hasHardExclusion,
   hasSoftConstraint,
   hasHardAllergenClassExclusion,
+  hasKnownHardAllergenClass,
   hasSoftAllergenClassConstraint,
   type FoodExclusion,
   type AllergenClassExclusion,
@@ -126,6 +127,27 @@ export function scoreAllMeals(
     return b.totals.proteinG - a.totals.proteinG;
   });
   return scored;
+}
+
+// The meals scoreAllMeals drops because of the user's exclusions, counted so the
+// picker can say why its lists are short: `known` hold an excluded food or
+// group, `unknown` only foods never checked for an excluded group.
+export function countHiddenMeals(
+  meals: Meal[],
+  exclusions: FoodExclusion[],
+  allergenExclusions: AllergenClassExclusion[],
+  catalog: NutritionMap
+): { known: number; unknown: number } {
+  const hidden = { known: 0, unknown: 0 };
+  for (const meal of meals) {
+    const items = resolveItems(meal, catalog);
+    if (!items || !mealHasHardConflict(items, exclusions, allergenExclusions)) continue;
+    const known = items.some(
+      (n) => hasHardExclusion(exclusions, n) || hasKnownHardAllergenClass(allergenExclusions, n)
+    );
+    hidden[known ? "known" : "unknown"] += 1;
+  }
+  return hidden;
 }
 
 // Higher tier sorts later. 0 = normal ranking, 1 = deprioritized (bone-in
