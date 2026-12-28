@@ -20,10 +20,10 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
   batch sheets open tall at one height and close in two stages, like the notebook. The exclusion reason is asked in a
   pop-up; the 14 allergen groups cite their regulation. Yemekler says how many meals exclusions hide and why; "Sevmiyorum"
   for a group no longer hides foods never checked for it. No migration. Checked locally at phone width; light and dark.
-- **Shipped and deployed 2026-12-28 — sugar and salt, waiting for migration 36:** Besin Değerleri shows total sugar and
+- **Shipped and deployed 2026-12-28 — sugar and salt:** Besin Değerleri shows total sugar and
   salt per 100 g in the list and in Karşılaştır; unknown values read "bilinmiyor". `supabase/36-nutrition-sugar-salt.sql`
-  adds the columns and the values (86 of 98 active foods have sugar, 93 have salt) and is **not applied yet**; until
-  then the app shows neither. No daily total. Checked locally at phone width, light and dark, with the seed's values.
+  adds the columns and the values (86 of 98 active foods have sugar, 93 have salt) and was applied
+  2026-12-28 (counts checked through the API). No daily total. Checked locally at phone width, light and dark, with the seed's values.
 - **Shipped and deployed 2026-12-28 — training board look, allergy badges:** the closed notebook card lists seven days before "+N
   gün"; a move's sheet has a back arrow to the board, and its X now closes the whole notebook; lists on the board are
   framed in their day's colour with a tint fading downwards, and move cards have an ink mark in the scribble's colour beside the name; planned foods
