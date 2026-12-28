@@ -17,6 +17,7 @@
 // personal_plan (plan 1: columns, plan 2: second_plan):
 //   GET    /api/weight-entries?plan=1|2 -> WeightEntryRow[]    (newest first)
 //   PUT    /api/weight-entries          -> WeightWriteResponse (create/replace)
+//   PUT    /api/weight-entries { plan, entries: [...] } -> WeightWriteResponse (many at once)
 //   DELETE /api/weight-entries?id=<id>  -> WeightWriteResponse
 //   DELETE /api/weight-entries?plan=2   -> { ok: true }        (empty plan 2's log)
 //
@@ -756,6 +757,9 @@ export type WeightWriteResponse = {
   plan_waist_cm: number | null;
 };
 
+// Rows in one bulk PUT; same as PASTE_MAX_ENTRIES in src/lib/weightPaste.ts. Their
+// dates also go into one query string, which this keeps short.
+const WEIGHT_IMPORT_MAX = 500;
 const WEIGHT_ENTRY_COLS = "id,plan,measured_on,weight_kg,waist_cm";
 const MEASURED_ON_MIN = "2000-01-01";
 
@@ -913,6 +917,54 @@ async function handleWeightEntries(
     return rows[0];
   };
 
+  // Bulk PUT: weights only, stored by one upsert, so all of them land or none.
+  const importEntries = async (plan: 1 | 2, list: unknown): Promise<Response> => {
+    if (!Array.isArray(list) || list.length === 0 || list.length > WEIGHT_IMPORT_MAX) {
+      return json({ error: `expected entries: 1-${WEIGHT_IMPORT_MAX} items` }, 400);
+    }
+    const now = new Date();
+    const [min, max] = PROFILE_RANGES.weight_kg;
+    const weights = new Map<string, number>();
+    for (const item of list as unknown[]) {
+      const { measured_on, weight_kg } = (item ?? {}) as Record<string, unknown>;
+      const measuredOn = parseMeasuredOn(measured_on, now);
+      if (!measuredOn || weights.has(measuredOn)) {
+        return json({ error: "expected each measured_on once: YYYY-MM-DD, not in the future" }, 400);
+      }
+      if (typeof weight_kg !== "number" || !(weight_kg >= min && weight_kg <= max)) {
+        return json({ error: `weight_kg must be a number between ${min} and ${max}` }, 400);
+      }
+      weights.set(measuredOn, weight_kg);
+    }
+
+    const profile = await profileFor(plan);
+    if (profile instanceof Response) return profile;
+
+    // Every upserted row carries the same columns, so a logged date sends back
+    // its own id and waist.
+    const logged = await restRows<Pick<WeightEntryRow, "id" | "measured_on" | "waist_cm">>(
+      `${base}?select=id,measured_on,waist_cm&${owner}&plan=eq.${plan}&measured_on=in.(${[...weights.keys()].join(",")})`,
+      { headers }
+    );
+    const byDate = new Map(logged.map(row => [row.measured_on, row]));
+    await restRows(`${base}?on_conflict=user_id,plan,measured_on&select=id`, {
+      method: "POST",
+      headers: { ...writeHeaders, prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify(
+        [...weights].map(([measured_on, weight_kg]) => ({
+          id: byDate.get(measured_on)?.id ?? crypto.randomUUID(),
+          user_id: user.userId,
+          plan,
+          measured_on,
+          weight_kg,
+          waist_cm: byDate.get(measured_on)?.waist_cm ?? null,
+          updated_at: now.toISOString(),
+        }))
+      ),
+    });
+    return json(await syncPlanFromEntries(supabaseUrl, user, plan, profile), 200);
+  };
+
   try {
     if (method === "GET") {
       if (planParam !== "1" && planParam !== "2") return json({ error: "expected ?plan=1|2" }, 400);
@@ -938,6 +990,7 @@ async function handleWeightEntries(
       }
       const plan = body.plan;
       if (plan !== 1 && plan !== 2) return json({ error: "expected plan: 1 | 2" }, 400);
+      if (body.entries !== undefined) return await importEntries(plan, body.entries);
       const measuredOn = parseMeasuredOn(body.measured_on, new Date());
       if (!measuredOn) {
         return json({ error: "expected measured_on: YYYY-MM-DD, not in the future" }, 400);
