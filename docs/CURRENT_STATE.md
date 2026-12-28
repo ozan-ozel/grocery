@@ -13,12 +13,12 @@ warnings in the Meal Plan's food list are deployed too. Checks on a real phone r
 
 ## Current State
 
-- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `c16c941` (merge of
-  `feature/notebook-cards`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
+- **Repo (2026-12-28):** before this commit, `master` = `origin/master` = `eaf9e1f` (merge of
+  `fix/notebook-ink-colour`), and production runs the same commit (stamp in `/api/keep-alive`). Serena was
   removed from the repo on 2026-12-27; `.serena/` stays gitignored.
 - **Shipped and deployed 2026-12-28 — training board look, allergy badges:** the closed notebook card lists seven days before "+N
   gün"; a move's sheet has a back arrow to the board, and its X now closes the whole notebook; lists on the board are
-  framed in their day's colour with a tint fading downwards, and move cards have an ink mark beside the name; planned foods
+  framed in their day's colour with a tint fading downwards, and move cards have an ink mark in the scribble's colour beside the name; planned foods
   that match a marked allergy carry an "Alerji" badge. No migration. Checked locally at phone
   width, light and dark.
 - **Shipped and deployed 2026-12-28 — allergy warnings:** foods marked "Alerjim var" (or known to be in such
